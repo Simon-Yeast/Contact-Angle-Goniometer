@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+build/
+dist/
+
+# Calibraciones medidas: son de cada equipo físico, no del código.
+config/calibracion.yaml
+
+# Corpus de imágenes y resultados: pesan, van fuera del repositorio.
+datos/
+resultados/

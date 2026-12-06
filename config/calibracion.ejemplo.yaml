@@ -1,0 +1,10 @@
+# Plantilla. La pantalla de Calibración genera config/calibracion.yaml
+# (que NO se sube al repositorio: es propio de cada equipo físico).
+#
+# Ningún valor tiene un "por defecto" teórico. Si falta, el software se
+# niega a dosificar en µL o a reportar en mm (D-005).
+
+ul_por_micropaso: null          # gravimétrico: dosificar N micropasos y pesar
+holgura_jeringa_micropasos: 0   # micropasos al invertir antes de que el émbolo se mueva
+um_por_px: null                 # con patrón micrométrico en el plano focal
+notas: {}

@@ -1,0 +1,89 @@
+# Configuración de hardware del goniómetro.
+#
+# Todo número físico del instrumento vive aquí. El código no debe
+# tener constantes como 0,0375 °/micropaso ni µL/paso escritas a mano.
+# Las calibraciones medidas (escala, µL/paso, holgura) NO van aquí:
+# van en config/calibracion.yaml, que se genera al calibrar.
+#
+# Referencia: docs/pines.md y docs/decisiones.md.
+
+placa: rpi5-8gb
+
+gpio:
+  # "auto" busca el chip por su etiqueta (pinctrl-rp1 en el Pi 5).
+  # El número del chip cambió entre versiones del kernel del Pi 5
+  # (gpiochip4 -> gpiochip0), por eso no se fija a mano.
+  chip: auto
+  i2c_bus: 1
+
+ejes:
+  rotacion:
+    pul: 17
+    dir: 27
+    ena: 22
+    pasos_motor: 200          # 1,8 °/paso
+    micropasos: 16            # DIP del TB6600
+    reduccion: 3.0            # polea 20T -> 60T
+    dir_positiva: 1           # nivel de DIR que inclina hacia ángulos positivos
+    # Incremento de medición del ensayo B, en micropasos enteros.
+    # 7 micropasos = 0,2625 °. Ver D-002.
+    incremento_medicion_micropasos: 7
+    # Movimiento de medición: velocidad constante baja, sin rampa (D-003).
+    velocidad_medicion_micropasos_s: 20
+    # Movimientos de traslado (homing, regreso a cero): con rampa (D-003).
+    velocidad_inicio_micropasos_s: 100   # por debajo de esto se puede arrancar sin rampa
+    velocidad_traslado_micropasos_s: 800
+    aceleracion_micropasos_s2: 1600
+    velocidad_busqueda_home_micropasos_s: 200
+    retroceso_home_micropasos: 80
+    angulo_max_deg: 60.0
+    final_min: ES_ROT_MIN
+    final_max: ES_ROT_MAX
+
+  jeringa:
+    pul: 23
+    dir: 24
+    ena: 25
+    pasos_motor: 200
+    micropasos: 16
+    avance_mm_por_vuelta: 1.0  # husillo Tr8x1, una entrada
+    dir_dispensar: 1           # nivel de DIR que empuja el émbolo
+    velocidad_inicio_micropasos_s: 100
+    velocidad_traslado_micropasos_s: 800
+    aceleracion_micropasos_s2: 1600
+    final_min: ES_LIN_HOME
+    final_max: ES_LIN_MAX
+
+# Finales de carrera.
+# cableado NC: en reposo cierra a GND (lee 0). Accionado O CABLE ROTO -> lee 1.
+#   Sirve para límites: un cable roto detiene el movimiento.
+# cableado NO: en reposo abierto (lee 1 por el pull-up). Accionado -> lee 0.
+#   Se usa en ES_SYR_UP: ahí el estado seguro es "NO confirmado",
+#   y con NC un cable roto se leería como "jeringa arriba" (D-007).
+finales:
+  ES_ROT_MIN:   {gpio: 5,  cableado: "NC"}
+  ES_ROT_MAX:   {gpio: 6,  cableado: "NC"}
+  ES_LIN_HOME:  {gpio: 16, cableado: "NC"}
+  ES_LIN_MAX:   {gpio: 26, cableado: "NC"}
+  ES_SYR_UP:    {gpio: 20, cableado: "NO"}
+
+led:
+  gpio: 12                 # PWM0 por hardware
+  frecuencia_hz: 25000     # > 20 kHz para evitar banding del obturador rodante
+  # PWM por hardware vía sysfs. Chip y canal POR VERIFICAR en el Pi 5 (D-010).
+  pwmchip: 0
+  canal: 0
+
+imu:
+  direccion_mpu: 0x68
+  direccion_bmp: 0x76
+  # Compuerta de estabilidad antes de capturar.
+  ventana_muestras: 50
+  umbral_giro_dps: 0.5          # RMS de la velocidad angular en la ventana
+  umbral_acel_desv_g: 0.002     # desviación estándar de |a| en la ventana
+
+camara:
+  # usb | picamera2 | archivo
+  tipo: archivo
+  dispositivo: 0
+  ruta_archivo: datos/corpus

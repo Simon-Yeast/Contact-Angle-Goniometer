@@ -9,12 +9,18 @@ La escala µm/px NO es propiedad de la cámara sino de la calibración
 
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
 from pathlib import Path
 
 import numpy as np
 
 EXTENSIONES_IMAGEN = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
+
+
+def _clave_natural(p: Path) -> tuple:
+    """Orden natural: cuadro_2 antes de cuadro_10, aunque no lleven ceros."""
+    return tuple(int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", p.name))
 
 
 class FuenteCamara(ABC):
@@ -62,7 +68,11 @@ class CamaraArchivo(FuenteCamara):
         import cv2
 
         if self.ruta.is_dir():
-            self._imagenes = sorted(p for p in self.ruta.iterdir() if p.suffix.lower() in EXTENSIONES_IMAGEN)
+            # Orden natural: con sorted() a secas el corpus sale 1, 10, 2, 20, 3.
+            self._imagenes = sorted(
+                (p for p in self.ruta.iterdir() if p.suffix.lower() in EXTENSIONES_IMAGEN),
+                key=_clave_natural,
+            )
             if not self._imagenes:
                 raise FileNotFoundError(f"No hay imágenes en {self.ruta}")
         elif self.ruta.suffix.lower() in EXTENSIONES_IMAGEN:

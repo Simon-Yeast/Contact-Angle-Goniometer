@@ -121,12 +121,19 @@ class ImuSimulado(Imu):
 
     def __init__(self, reloj: Reloj, eje: EjeFisico | None = None,
                  micropasos_por_grado: float = 1.0, ruido_g: float = 0.0003,
-                 ruido_dps: float = 0.05, semilla: int = 1) -> None:
+                 ruido_dps: float = 0.05, semilla: int = 1,
+                 sesgo_giro_dps: tuple[float, float, float] = (3.0, -4.0, 2.0)) -> None:
         self._reloj = reloj
         self._eje = eje
         self._k = micropasos_por_grado
         self.ruido_g = ruido_g
         self.ruido_dps = ruido_dps
+        # El sesgo por defecto NO es cero a propósito. El zero-rate offset de
+        # fábrica del MPU9250/6500 llega a ±5 °/s por eje, y un simulado sin
+        # sesgo es más perfecto que cualquier sensor real: con RMS en vez de
+        # desviación, las pruebas pasaban y el equipo real nunca habría dado
+        # "estable" (D-013). Dejarlo en cero esconde ese error otra vez.
+        self.sesgo_giro_dps = sesgo_giro_dps
         self.vibracion_dps = 0.0
         self.temperatura_c = 22.0
         self._rng = random.Random(semilla)
@@ -138,7 +145,7 @@ class ImuSimulado(Imu):
         return MuestraImu(
             t=self._reloj.ahora(),
             acel_g=(g(0, self.ruido_g), math.sin(ang) + g(0, self.ruido_g), math.cos(ang) + g(0, self.ruido_g)),
-            giro_dps=tuple(g(0, self.ruido_dps) + g(0, vib) for _ in range(3)),
+            giro_dps=tuple(b + g(0, self.ruido_dps) + g(0, vib) for b in self.sesgo_giro_dps),
             temperatura_c=self.temperatura_c,
         )
 

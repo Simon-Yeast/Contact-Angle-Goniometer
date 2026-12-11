@@ -2,6 +2,12 @@
 
 # Goniómetro de ángulo de contacto — Contexto completo del proyecto
 
+> **Este documento lleva aplicadas las correcciones de [`decisiones.md`](decisiones.md)
+> (D-002 a D-016) y los hallazgos de
+> [`auditoria.md`](auditoria.md).** Donde difieran, manda el registro de decisiones.
+> Para cablear, la referencia es [`pines.md`](pines.md); para el código,
+> [`config/hardware.yaml`](../config/hardware.yaml).
+
 **Universidad EIA · Envigado, Colombia**
 **Documento de traspaso. Estado al 30 de noviembre de 2026.**
 
@@ -179,7 +185,7 @@ Paso 4: retroceso
 1. Preparación igual que el ensayo A, con la plataforma a 0°.
 2. **Depositar un volumen fijo y documentado** — típicamente 10 µL. El volumen es parte del resultado, no un detalle.
 3. **Retirar la aguja** completamente del campo. La interfaz confirma esto antes de permitir la rotación.
-4. **Inclinar en pasos de 0,25°.** En cada paso: detener el motor, esperar a que el IMU confirme estabilidad, capturar, medir θ_bajo, θ_alto y el ancho de la base.
+4. **Inclinar en incrementos de 7 micropasos = 0,2625°** (D-002: el incremento se define en micropasos enteros, no en grados, para que el redondeo no se acumule). En cada incremento: detener el motor, esperar a que el IMU confirme estabilidad, capturar, medir θ_bajo, θ_alto y el ancho de la base.
 5. **Detectar el movimiento de la línea de contacto.** Cuando el centroide de la base se desplaza más de un umbral, esa inclinación es α.
 6. Terminar y regresar a 0° automáticamente.
 
@@ -265,6 +271,8 @@ Medir agua sobre cada portaobjetos **antes** de cada ensayo. Si no cae en la ban
 
 V = (π/3)R³(2 − 3cos θ + cos³θ) · base = 2R sin θ · altura = R(1 − cos θ)
 
+> **⚠ Las dos columnas de píxeles están pendientes de recalcular (A-11).** La base, la altura y la sensibilidad están verificadas y son exactas. Las columnas de píxeles, en cambio, salieron a **12,5 µm/px** (USB) y **4,2 µm/px** (HQ), escalas que no aparecen en ningún otro lado: §4.4 usa 15,6 µm/px y §4.3 y D-008 usan 4,93 µm/px. Hay que medir la escala real con el patrón micrométrico y recalcular ambas columnas desde ese único número.
+
 | Volumen | θ | Base | Altura | Sensib. | px alto · USB | px alto · HQ |
 |---|---|---|---|---|---|---|
 | 3 µL | 10° | 5,58 mm | 0,244 mm | 20,5 °/mm | 20 | 58 |
@@ -294,7 +302,11 @@ Una gota de 10 µL a 10° mide **8,34 mm de base** — se sale de los 8 mm que s
 
 ### 4.4 El problema de la cámara de desarrollo
 
-El microscopio USB (MICRO600X-USB) a 10 mm de campo con 640 px da **15,6 µm/px**. Una gota de agua sobre vidrio limpio tiene apenas **0,29 mm de altura**, o sea **19 píxeles**.
+El microscopio USB (MICRO600X-USB) a 10 mm de campo con 640 px da **15,6 µm/px**. Una gota de agua de 5 µL sobre vidrio muy limpio (θ ≈ 10°) tiene apenas **0,29 mm de altura**, o sea **19 píxeles**.
+
+> **El supuesto de 640 px hay que verificarlo, y es un factor 3.** El microscopio se anuncia como "1080p"; 1920 px darían 5,2 µm/px y la misma gota mediría 56 px. Los 15,6 µm/px asumen que el sensor real es de 640 px y que el "1080p" es interpolado, lo cual es común en microscopios USB baratos — pero **no está medido**. Se resuelve fotografiando el patrón micrométrico y contando píxeles, y conviene hacerlo **antes** de escribir el pipeline de visión: ese número decide también si la franja de ajuste de §10.3 tiene altura suficiente.
+>
+> **Y los 19 px son el peor caso, no el típico.** θ = 10° corresponde a vidrio muy limpio. Vidrio de laboratorio normal da 25–40°, donde la misma gota mide 34–47 px a 15,6 µm/px. La conclusión (desarrollar sobre PTFE, donde la gota es 4–5× más alta) no cambia.
 
 > **Ajustar una curva a un arco de 19 px no da resultados defendibles.**
 
@@ -343,7 +355,7 @@ A magnificación, N_eff = N(1+M); el disco de Airy es 2,44·λ·N_eff.
 |---|---|---|
 | Eje | Varilla lisa Ø8 mm **comprada**, no torneada | La chumacera necesita superficie rectificada y redonda. Un eje torneado en taller queda con marcas de herramienta y ovalización de centésimas → desgaste y juego creciente. |
 | Rodamientos | 2× **KFL08** (brida) | El KP08 (pedestal) está agotado. Ambos sostienen un eje **horizontal**: la palabra "vertical" en el catálogo describe cómo se para el bloque, no hacia dónde apunta el eje. La brida se atornilla a la cara vertical de un montante, que es natural con perfilería. **Rodamiento autoalineante** → los dos soportes no necesitan quedar perfectamente alineados entre sí. |
-| Reducción | Correa 2GT, 20T → 60T = **3:1** | Sin reducción el motor giraría la plataforma a 1,8°/paso. Con 3:1 y 1/16 de micropaso: **0,0375°/micropaso**. El protocolo pide pasos de 0,25° → 6,67 micropasos por incremento. |
+| Reducción | Correa 2GT, 20T → 60T = **3:1** | Sin reducción el motor giraría la plataforma a 1,8°/paso. Con 3:1 y 1/16 de micropaso: **0,0375°/micropaso**. El incremento de medición es de **7 micropasos = 0,2625°** (D-002): 0,25° serían 6,67 micropasos, y un incremento no entero acumula redondeo a lo largo del barrido. |
 | Motor | 17HS8401B42 (1,7 A, 5,2 kg·cm) | Sobra ampliamente. |
 | Posición axial | 2× anillo limitador Ø8 | Fija la plataforma sin depender del prisionero de la chumacera, que marca el eje. |
 
@@ -384,10 +396,10 @@ Esta pregunta se hizo explícitamente y la respuesta tiene varias capas:
 |---|---|
 | Velocidad del émbolo a 0,05 µL/s | 0,0028 mm/s |
 | Velocidad del motor | 0,167 rpm → **8,9 pasos/s** a 1/16 |
-| Resolución | 0,31 µm = **0,0056 µL por paso** |
-| Par necesario | ~9,6 mN·m de los 275 disponibles (**3,5%**) |
+| Resolución | 0,31 µm = **~0,0056 µL por paso** (provisional, ver D-005) |
+| Par necesario | ~9,6 mN·m de los 275 nominales (**3,5%**); con el DIP en 0,5 A, ~17× de margen |
 
-0,0056 µL por paso es el 0,19% de una gota de 3 µL. El instrumento no puede ver un escalón tan pequeño.
+Ese ~0,0056 µL por paso es el 0,19% de una gota de 3 µL: el instrumento no puede ver un escalón tan pequeño. **Pero es un valor para dimensionar, no para medir** — sale del diámetro de una jeringa de insulina y la jeringa prevista es otra (D-005).
 
 **Una reducción no arreglaría el problema real.** Las bajas velocidades aquí no vienen del motor sino del émbolo: se mueve a 2,8 µm/s, y eso no cambia con ninguna reducción. Engranar el motor lo hace girar más rápido *a él*, no al émbolo. El *stick-slip* del sello sigue igual — por eso la solución a ese problema fue la jeringa de vidrio con émbolo de PTFE, no la mecánica.
 
@@ -555,7 +567,7 @@ Esto además blinda contra cambios de jeringa: si alguien cambia a otra jeringa 
 | Pantalla 7" | 5 W |
 | LED COB (máximo) | 4,5 W |
 | **Subtotal riel 5 V** | **21,5 W** → 24 W desde 24 V (buck al 90%) |
-| Motor corriendo (1,7 A, 1,8 Ω: 2·I²R) | 10,4 W |
+| Motor corriendo (2·I²R a 1,7 A nominal) | 10,4 W · conservador: con el DIP en 1,0 A son 3,6 W |
 | Motor en reposo a media corriente | ~2 W |
 | Pérdidas de drivers | ~3 W |
 | **Total** | **~39 W de 72 W = 54%** |
@@ -624,7 +636,18 @@ En el TB6600, **energizar el optoacoplador de ENA DESHABILITA el driver**; dejar
 
 Sin intervención, **los motores quedan energizados durante todo el arranque**, en el estado que hubiera quedado DIR/STEP. Eso es ruido, calor y un posible movimiento espurio con la jeringa dentro de la gota.
 
-**Solución: resistencia de 10 kΩ a 3,3 V en cada GPIO de ENA (GPIO22 y GPIO25), del lado del Pi.** El pull-up fuerza el nivel alto mientras el pin flota → el opto se energiza → el driver arranca deshabilitado. Los motores quedan sin energizar hasta que el software los habilite explícitamente poniendo el GPIO en bajo.
+**Solución: pull-up de 15 kΩ al riel de +5 V del buck en el nodo de base de cada 2N2222 de ENA, con 470 Ω desde el GPIO (D-015).** El pull-up satura el transistor mientras el GPIO flota → el opto se energiza → el driver arranca deshabilitado, y queda así hasta que el software lo habilite poniendo el GPIO en bajo.
+
+**Por qué al riel de 5 V y no al 3,3 V del Pi.** Un pull-up alimentado por el propio Pi solo protege mientras el Pi tiene alimentación. No cubre el Pi apagado, ni el Pi ausente, ni —el caso que importa— **después de `sudo shutdown` con el switch del AC09 todavía encendido**: si el riel de 3,3 V cae y el de 24 V sigue vivo, ENA se va a 0 V y **los drivers quedan habilitados** con los motores energizados hasta que alguien accione el switch. Tomando el pull-up del riel de 5 V del buck, ENA queda asegurado en todos esos casos sin depender del Pi. Verificado por cálculo:
+
+| Estado | I de base | Ic disponible | Resultado |
+|---|---|---|---|
+| Pi apagado, ausente o arrancando | 0,290 mA | 21,8 mA (hacen falta 13) | **deshabilitado** |
+| Pi encendido, programa sin correr | 0,277 mA | 20,8 mA | **deshabilitado** |
+| Software pide deshabilitar (GPIO alto) | 5,93 mA | saturación profunda | deshabilitado |
+| Software pide habilitar (GPIO bajo) | nodo a 0,15 V | cortado | habilitado |
+
+El margen del caso "habilitar" es de 0,43 V contra la tensión de base incluso a 60 °C, y el GPIO entrega 5,6 mA por pin (límite 16 mA). **Hay que confirmarlo con multímetro** en la puesta en marcha: el valor de la resistencia interna del opto del TB6600 (~270 Ω supuesto) varía entre clones, y con 470 Ω la corriente del opto bajaría a 7,4 mA, por debajo del mínimo — eso afectaría igual al diseño anterior y es otra razón para medir.
 
 > **Nota de corrección:** en la guía HTML anterior esta misma idea estaba escrita con la polaridad opuesta, porque allí la adaptación de niveles era con buffers 74HCT125 (no inversores, pero con la entrada del opto conectada en cátodo común). Con el 2N2222 en ánodo común la conclusión es la misma —pull-up a 3,3 V— pero el razonamiento es distinto. Vale la pena verificarlo con multímetro en la primera puesta en marcha, antes de conectar los motores.
 
@@ -649,7 +672,7 @@ Conmutar 900 mA con R_DS(on) de 0,032 Ω disipa 26 mW. El transistor nunca se en
 
 Micropasos: **1/16** en ambos.
 
-**Por qué corriente baja y no la nominal.** Hay ~20× de margen de par en rotación y ~34× en la jeringa. Bajar la corriente reduce calor, reduce cogging a baja velocidad —que es justo donde trabajamos— y alarga la vida de todo. Para un equipo que debe durar décadas, correr los motores tibios es gratis y vale.
+**Por qué corriente baja y no la nominal.** Con el DIP elegido hay entre **4,6× y 18× de margen de par en rotación** según cómo quede balanceada la plataforma (4,6× con el centro de masa a 20 mm del eje, 18× a 5 mm), y **~17× en la jeringa** a 0,5 A. Los números de "20×" y "34×" que circulaban suponían, respectivamente, una plataforma bien balanceada y corriente nominal. Bajar la corriente reduce calor, reduce cogging a baja velocidad —que es justo donde trabajamos— y alarga la vida de todo. Para un equipo que debe durar décadas, correr los motores tibios es gratis y vale.
 
 Verificación de margen con 1,0 A en el motor de rotación: el par cae a 0,51 × (1,0/1,7) ≈ 0,30 N·m, que a través de la reducción 3:1 son 0,90 N·m en la plataforma. La plataforma pesa ~1 kg; aun mal balanceada con el centro de masa a 20 mm del eje, la gravedad pide 0,196 N·m. Quedan **4,6× de margen**.
 
@@ -688,11 +711,25 @@ Estas no son opcionales; cada una resuelve un modo de falla concreto.
 
 > **Distinguir dos tierras:** el punto estrella es la **tierra de señal/potencia DC**. La **tierra de protección** (el conductor verde del AC09) va al marco de aluminio, y es un circuito aparte con otra función: seguridad eléctrica. No confundirlas ni usar una como la otra.
 
-**Finales de carrera en normalmente cerrado (NC).** Sin accionar, el contacto está cerrado y la señal lee bajo. Accionado **o con el cable roto**, lee alto.
+**Cableado de los finales de carrera — NO todos van igual (D-007).** La regla que decide cada uno es una sola: **se elige para que un cable roto lleve al estado seguro.** Lo que cambia entre un final y otro es cuál es el estado seguro.
 
-> Esto es seguridad por diseño: una falla de cableado se manifiesta como "límite alcanzado" —el sistema se detiene— en vez de pasar desapercibida y permitir que el carro siga avanzando contra un tope.
+| Final | Cableado | Estado seguro | Si se rompe el cable |
+|---|---|---|---|
+| `ES_ROT_MIN` (0°) | **NC** | accionado = detener | lee "límite alcanzado" → se detiene |
+| `ES_ROT_MAX` | **NC** | accionado = detener | igual |
+| `ES_LIN_HOME` | **NC** | accionado = detener | igual |
+| `ES_LIN_MAX` | **NC** | accionado = detener | igual |
+| `ES_SYR_UP` | **NO** | **no** accionado = no rotar | lee "no confirmado" → rotación **bloqueada** |
 
-Pull-up interno del Pi activado por software en los cinco pines.
+**Los cuatro límites van en normalmente cerrado (NC).** Sin accionar, el contacto está cerrado y la señal lee bajo. Accionado **o con el cable roto**, lee alto. Una falla de cableado se manifiesta como "límite alcanzado" en vez de pasar desapercibida y dejar que el carro siga contra un tope.
+
+**`ES_SYR_UP` va en normalmente abierto (NO), al contrario que los otros cuatro.** No es un límite: es un **permiso**. Confirma que la jeringa está arriba, y "accionado" es lo que *habilita* la rotación. Con NC, un cable roto se leería como "jeringa arriba" y permitiría rotar con la aguja dentro de la gota — justo la falla que el enclavamiento existe para impedir.
+
+> **Regla general:** en un **límite** el estado seguro es "accionado" → **NC**. En un **permiso** es "no accionado" → **NO**.
+
+Pull-up interno del Pi activado por software en los cinco pines. El cableado de cada final se declara en `config/hardware.yaml` y `FinalDeCarrera.accionado()` lo traduce. **En el YAML, `NO` va entre comillas** (`"NO"`): sin ellas YAML 1.1 lo lee como el booleano `false` (D-012).
+
+> **El permiso se verifica en cada micropaso, no al empezar el movimiento (D-014).** El carro de la jeringa es manual: nada impide que alguien lo baje mientras la plataforma gira.
 
 **Topes mecánicos duros además de los switches.** Son capas distintas: el switch avisa al software, el tope detiene de verdad. Van los dos.
 
@@ -717,9 +754,13 @@ Pull-up interno del Pi activado por software en los cinco pines.
 1. **Con todo desconectado:** verificar continuidad de todas las tierras DC al punto estrella, y continuidad de la tierra de protección del AC09 al marco de aluminio.
 2. **Verificar ausencia de corto** entre 24 V y GND, y entre 5 V y GND.
 3. **Energizar solo la fuente**, sin el Pi conectado: medir 24 V en el riel y ajustar el buck a **5,0–5,1 V** en su salida. Ajustar también el límite de corriente a ~6 A. **Sellar los dos trimpots.**
-4. **Verificar el pull-up de ENA con multímetro** antes de conectar los motores: con el Pi apagado, el GPIO de ENA debe leer ~3,3 V y el optoacoplador correspondiente debe estar energizado.
-5. **Conectar el Pi.** Verificar arranque y que los motores quedan sin energizar.
-6. **Conectar un motor a la vez** y probar movimiento a baja velocidad.
+4. **Verificar el pull-up de ENA con multímetro**, con el Pi **encendido** y los motores todavía desconectados. Con el pull-up de 15 kΩ al riel de 5 V del buck (D-015), el nodo de base debe estar en ~0,65 V y el optoacoplador de ENA energizado → driver deshabilitado.
+   > **Este paso no se puede hacer "con el Pi apagado"**, como decía una versión anterior de este documento, si el pull-up se toma del 3,3 V del Pi: sin Pi no hay 3,3 V, ENA lee 0 V y el driver queda **habilitado**. Con el pull-up tomado del riel de 5 V el problema desaparece: ENA queda asegurado mientras el switch del AC09 esté encendido, con o sin Pi (D-015).
+5. **Verificar los cuatro estados de ENA** con los motores aún desconectados, midiendo la corriente por el opto (≥ 8 mA): Pi apagado, Pi arrancando, Pi encendido con el programa sin correr, y programa pidiendo habilitar. Los tres primeros deben dar driver **deshabilitado**.
+6. **Medir el caso de apagado con alimentación presente:** `sudo shutdown` con el switch del AC09 todavía encendido. Con el pull-up al riel de 5 V, ENA debe seguir asegurado. Es el caso que D-006 dejó abierto y que D-015 resuelve por diseño en vez de por medición.
+7. **Conectar el Pi.** Verificar arranque y que los motores quedan sin energizar durante los ~25 s de boot.
+8. **Conectar un motor a la vez** y probar movimiento a baja velocidad.
+9. **Probar cada final de carrera antes de confiar en cualquier movimiento automático:** accionarlo a mano y comprobar la lectura, y **desconectarle el cable** y comprobar que el sistema va al estado seguro de la tabla de §7.10 — detención en los cuatro límites, rotación bloqueada en `ES_SYR_UP`.
 
 #### Comandos de diagnóstico
 
@@ -754,20 +795,27 @@ Micropasos:     1/16  →  3200 micropasos/rev
 Reducción:      3:1 (20T → 60T)
 ─────────────────────────────────────────────
 Resolución:     1,8° / 3 / 16 = 0,0375° por micropaso
-Paso protocolo: 0,25°  →  6,67 micropasos
-Rango útil:     0° a ~60°
+Incremento:     7 micropasos = 0,2625°   (D-002)
+Rango útil:     0° a ~60°  =  1600 micropasos exactos
 ```
+
+> **Por qué 7 micropasos y no 0,25° (D-002).** 0,25° son 6,67 micropasos, que no es entero: cualquier redondeo se acumula a lo largo del barrido. El incremento se define en **micropasos enteros**, la posición se acumula en esa unidad, y los grados se derivan de la posición, nunca al contrario. Los 0,25° originales fueron una elección del equipo, no un valor de la literatura, así que el número es ajustable — lo que no es ajustable es que sea entero.
 
 ### 8.2 Eje lineal (jeringa)
 
+> **⚠ El volumen por micropaso NO es un dato de este documento: sale de la calibración medida (D-005).** El cálculo de abajo usa el diámetro interno de una **jeringa de insulina** (4,78 mm). La jeringa prevista es de **vidrio con émbolo de PTFE**, y la de 1 mL suele estar más cerca de 4,6 mm: **~7% de diferencia en volumen**. Sirve para dimensionar la temporización, no para medir.
+>
+> En consecuencia el software **no** lleva un valor teórico: si no hay calibración, `EjeJeringa.dosificar()` lanza `NoCalibrado`. El émbolo se mueve en micropasos, pero no se pueden pedir microlitros. La calibración es gravimétrica o de dos puntos (§6.7, §10.6), se guarda en `config/calibracion.yaml` —que no se sube al repositorio— y cada registro de ensayo guarda el valor con el que se midió (§12.2). **Mismo principio para la escala µm/px:** solo desde un patrón calibrado.
+
 ```
-Jeringa de insulina 1 mL:  diámetro interno ≈ 4,78 mm
-                           área = π(4,78/2)² = 17,95 mm²
 Husillo Tr8×1:             1 mm de avance por vuelta
 Micropasos:                1/16 → 3200 micropasos/rev
 ─────────────────────────────────────────────────────
-Avance lineal/paso:  1 mm / 3200 = 0,3125 µm
-Volumen/paso:        0,3125e-3 mm × 17,95 mm² = 0,0056 µL
+Avance lineal/paso:  1 mm / 3200 = 0,3125 µm   ← exacto, geométrico
+
+Provisional, solo para dimensionar (NO para medir):
+Jeringa de insulina 1 mL:  Ø interno ≈ 4,78 mm → área 17,95 mm²
+Volumen/paso:        0,3125e-3 mm × 17,95 mm² ≈ 0,0056 µL
 
 Caudal 0,05 µL/s  →  0,0028 mm/s  →  8,9 pasos/s
 Caudal 2 µL/s     →  0,111 mm/s   →  356 pasos/s
@@ -787,12 +835,21 @@ Caudal 2 µL/s     →  0,111 mm/s   →  356 pasos/s
 **Paso y espera, no movimiento continuo:**
 
 ```
-girar 0,25° → esperar a que el IMU confirme estabilidad → capturar → repetir
+girar 7 micropasos (0,2625°) → esperar a que el IMU confirme estabilidad → capturar → repetir
 ```
 
-Durante el desplazamiento el motor va a **30–60 rpm**, régimen en el que el cogging es irrelevante. El problema no es la velocidad de crucero sino los **flancos**.
+Con la configuración actual el traslado va a 800 micropasos/s = 50 pasos/s = **15 rpm en el motor**, 5 rpm en la plataforma, 30 °/s. (Una versión anterior decía 30–60 rpm; el número salía de otra relación. La conclusión no cambia: a ese régimen el cogging es irrelevante.) El problema no es la velocidad de crucero sino los **flancos**.
 
-> **Rampas suaves, obligatorio.** Un tirón de aceleración puede desprender la gota antes de su ángulo real de deslizamiento, y el ensayo B quedaría midiendo la brusquedad del motor en vez de la adherencia del líquido. Aceleración y desaceleración con rampa en cada paso de 0,25°.
+> **Las rampas NO van en todos los movimientos (D-003).** Una versión anterior pedía rampa en cada incremento. Eso viene de práctica de control numérico, donde los desplazamientos son de cientos o miles de pasos, y **no aplica a un incremento de 7 micropasos**: una rampa sobre 7 micropasos no es una rampa.
+
+| Movimiento | Tamaño | Perfil | Por qué |
+|---|---|---|---|
+| Incremento de medición del ensayo B | 7 micropasos (0,2625°) | **velocidad constante baja, sin rampa** | Demasiado corto para rampar. Lo que importa es que no haya tirón, y a velocidad baja constante no lo hay. |
+| Homing y regreso a 0° | ~1.600 micropasos (60°) | **rampa trapezoidal** 100 → 800 µpasos/s a 1.600 µpasos/s² | Arrancar 1.600 micropasos a velocidad plena desde reposo puede perder pasos. |
+
+**Lo que sigue siendo cierto del razonamiento original:** un tirón de aceleración puede desprender la gota antes de su ángulo real de deslizamiento, y el ensayo B quedaría midiendo la brusquedad del motor en vez de la adherencia del líquido. La conclusión correcta de eso no es "rampa en cada paso" sino **velocidad baja y constante en los incrementos de medición**.
+
+> **La pérdida de pasos no corrompe la medición (D-004).** El ángulo que se reporta viene del **acelerómetro**, no del conteo de pasos. El conteo es un modelo de posición que sirve para los límites de software, el homing y el regreso a cero. La discrepancia entre modelo e IMU es además un **detector de pasos perdidos**.
 
 ### 8.5 Compensación de holgura al invertir
 
@@ -860,11 +917,15 @@ class CameraSource(ABC):
 
 Tres implementaciones: **USB V4L2**, **picamera2**, y **archivo** (reproduce un corpus grabado). Todo lo demás solo ve la interfaz, así que cuando llegue la cámara HQ se cambia una línea.
 
+> **El boceto de arriba está superado por el código.** En `src/goniometro/hw/camara.py`, `um_por_px` es un **atributo de calibración** que se pasa desde fuera, no una propiedad abstracta de la cámara: depende de lente, extensión y enfoque, no del sensor. Para lo que se va a implementar, la referencia es el código.
+>
+> **Pendiente (A-07):** `leer()` devuelve solo el arreglo, sin instante de captura. §12.1 pide atar cada cuadro a la ventana del IMU y al ángulo, y sin marca de tiempo no se puede correlacionar. Conviene cambiar la firma **antes** de que haya consumidores.
+
 **Esta es la pieza que permite desarrollar sin hardware.**
 
 ### 9.5 Capa de movimiento
 
-Igual patrón: implementación real (lgpio) y simulada. La simulada registra comandos y simula posición, así que la interfaz se prueba completa sin motores.
+Igual patrón: implementación real (lgpio) y simulada. **El simulador acabó siendo más que un registrador de comandos:** modela la máquina física —los pulsos mueven una posición real, los finales se accionan según esa posición— y permite inyectar cables rotos, pasos perdidos, vibración y **sesgo de giroscopio**. Que el IMU simulado siga la posición *física* y no el modelo de pasos es lo que hace demostrable D-004, y lo que delató el error de D-015.
 
 ---
 
@@ -890,7 +951,15 @@ delta = 0.5*(g0 - g2) / (g0 - 2*g1 + g2)
 borde_x = i + delta
 ```
 
-Precisión típica **~0,1 px**, diez veces mejor que la cuantización.
+Precisión típica **~0,1 px**, diez veces mejor que la cuantización. La fórmula es el vértice de la parábola que pasa por los tres puntos; está verificada algebraicamente.
+
+> **Dos guardas que el fragmento no tiene.** Si `g0 − 2·g1 + g2 = 0` hay división por cero (pasa en rampas lineales y en zonas saturadas): hay que detectarlo y descartar el punto. Y conviene acotar `|δ| ≤ 0,5`: si el ajuste degenera, δ puede salirse de la ventana de tres píxeles y poner el borde donde no está.
+
+> **En qué dirección se busca el gradiente (D-016).** Cerca del punto de contacto —que es donde se mide θ— el borde forma ángulo θ con el vidrio. **Con θ = 10–30° el borde es casi horizontal ahí**, así que un barrido del gradiente en x pasa casi tangente al borde y la interpolación se degrada justo en el punto crítico.
+>
+> Para ángulos bajos (vidrio) el perfil se extrae como **y(x)**, buscando el borde **a lo largo de cada columna**. Eso además da muchos puntos: la franja del 30% inferior de una gota de 5 µL a 10° mide 0,081 mm de alto pero se extiende 0,46 mm en horizontal — unas 29 columnas, cada una con precisión vertical de 0,1 px.
+>
+> Para ángulos altos (PTFE, gota pendiente) y(x) no es unívoca, porque el perfil sobresale: ahí hay que buscar en la dirección **normal** al borde, o en radios desde el centroide.
 
 **Por eso el desenfoque por difracción no es enemigo:** un borde perfectamente nítido daría cuantización de 1 px, mientras que un borde suavizado simétricamente permite interpolar.
 
@@ -898,7 +967,7 @@ Precisión típica **~0,1 px**, diez veces mejor que la cuantización.
 
 | Método | Cuándo |
 |---|---|
-| **Círculo** | θ < 30°, rápido, numéricamente estable → **el adecuado para vidrio** |
+| **Círculo sobre la franja inferior** | gota sésil (ensayos A y B) · ver la advertencia de abajo |
 | Elipse | ángulos medios |
 | Polinomio local | general, sensible al orden |
 | **Young–Laplace** | el bueno · **obligatorio en gota pendiente** |
@@ -907,11 +976,39 @@ Precisión típica **~0,1 px**, diez veces mejor que la cuantización.
 
 Para gota pendiente no hay opción: se integra Young–Laplace y se ajusta el número de Bond.
 
+> **⚠ El criterio NO es "θ < 30°" sino número de Bond bajo (D-016).** Una versión anterior decía que el círculo era "el adecuado para vidrio". Es al revés: sobre vidrio los ángulos son bajos, y para un volumen dado un ángulo bajo da una gota **ancha y plana**, que es justo donde la gravedad deforma más. La longitud capilar del agua es 2,72 mm y el radio de contacto de estas gotas la supera: 3 µL a 10° → Bo = 1,05; 10 µL a 10° → **Bo = 2,34**. Sobre PTFE a 110°, en cambio, Bo = 0,12–0,26.
+>
+> Integrando Young–Laplace y ajustando un círculo **al perfil completo** —validado contra el caso sin gravedad, donde el sesgo sale 0,00°— el sesgo sistemático es:
+>
+> | Gota | θ real | θ ajustado | Sesgo |
+> |---|---|---|---|
+> | 3 µL vidrio | 30° | 29,28° | −0,72° |
+> | 5 µL vidrio | 30° | 29,00° | −1,00° |
+> | 10 µL vidrio | 30° | 28,44° | −1,56° |
+> | 10 µL vidrio | 50° | 47,99° | −2,01° |
+> | 5 µL PTFE | 110° | 107,14° | −2,86° |
+>
+> La meta de D-008 es ±0,5° y el presupuesto óptico completo es 0,14–0,42°: este sesgo es de 1 a 6 veces todo el presupuesto, y es **sistemático**, así que N = 5 no lo quita.
+>
+> **La solución es barata: ajustar solo la franja inferior del perfil**, desde la línea de contacto hacia arriba.
+>
+> | Gota | 100% del perfil | 50% | **30%** | 20% |
+> |---|---|---|---|---|
+> | 3 µL a 30° | −0,72° | −0,09° | **−0,03°** | −0,01° |
+> | 10 µL a 30° | −1,56° | −0,19° | **−0,06°** | −0,03° |
+> | 10 µL a 50° | −2,01° | −0,23° | **−0,06°** | −0,01° |
+> | 5 µL PTFE 110° | −2,86° | −0,48° | **−0,18°** | −0,09° |
+>
+> Con el **20–30% inferior** el sesgo por gravedad baja de 2° a menos de 0,2° en todo el rango. La fracción va en configuración, no como constante. Contrapartida: menos píxeles en el ajuste, así que la franja tiene que tener altura suficiente — lo que **liga esta decisión a la escala real de la cámara** (§4.4).
+>
+> **Consecuencia práctica para §13 paso 4:** OpenDrop usa Young–Laplace. Con un ajuste de círculo al perfil completo, la validación "coincidir dentro de ~0,5°" es **inalcanzable**, y se perderían días buscando un bug que no existe: la diferencia sería el método. Ajustando la franja inferior deberían coincidir dentro de 0,2°.
+
 ### 10.4 La línea base es el problema difícil
 
 La literatura es clara: **la colocación automática falla con frecuencia** y se recomienda hacerla manual. En este instrumento hay tres vías, y conviene tenerlas las tres:
 
 1. **Reflejo especular.** Con iluminación lateral tenue la gota se refleja en el vidrio. Cuando la gota y su reflejo son simétricos, el eje óptico está en el plano de la superficie y la línea base es el eje de simetría. **Es el método más robusto**, y es para lo que sirve la luz lateral.
+   > **⚠ Pendiente de compra: la lista no tiene iluminación lateral**, solo la barra COB de retroiluminación. Sin ella queda únicamente el método 2 (calibración persistente) y el 3 (ajuste manual), que son los dos que la literatura considera menos robustos, y este apartado empieza diciendo que la colocación automática falla con frecuencia. Agregar una tira LED pequeña es barato y **el canal de atenuación ya está pagado**: hay 4 MOSFET STP36NF06L comprados para una sola barra, y GPIO13 tiene PWM1 por hardware libre. Dado que la línea base es la fuente de error dominante del presupuesto, conviene decidirlo antes de cerrar la orden.
 2. **Calibración persistente.** La placa siempre va en la misma ranura mecanizada, así que la línea base casi no cambia entre ensayos. Se calibra una vez, se guarda y se reutiliza.
 3. **Ajuste manual táctil.** Dos puntos arrastrables sobre el video. Siempre disponible como corrección.
 
@@ -992,7 +1089,8 @@ Cada casilla se marca sola cuando el sistema la verifica: el nivel lo confirma e
 - **Sin teclado físico.** Los nombres de líquidos y operadores salen de listas desplegables, no de texto libre. Eso además mantiene consistentes los datos registrados.
 - **Botones de 48 px mínimo.** Se operan con dedo, a veces con guante.
 - **Nada destructivo sin confirmación** dentro de la propia pantalla: el visor no muestra diálogos del sistema.
-- **Botón de apagado** visible, aprovechando el botón físico del Pi 5.
+- **Botón de apagado** visible en pantalla. El botón físico del Pi 5 queda **dentro** de la carcasa sellada, así que no cuenta: la pantalla es el único acceso al apagado ordenado (D-015).
+  > **La secuencia completa es: "Apagar" en pantalla → esperar a que el Pi se detenga → switch del AC09.** El switch del AC09 es el corte real de alimentación y está accesible con la caja cerrada, pero **no sustituye al apagado ordenado**: cortar en caliente es lo que arriesga el sistema de archivos. La interfaz debe indicar explícitamente cuándo es seguro accionar el switch. Lo que pasa en la ventana entre "el Pi se detuvo" y "alguien acciona el switch" es lo que resuelve D-015: con el pull-up de ENA tomado del riel de 5 V, los drivers quedan deshabilitados en esa ventana sin depender del Pi.
 - **Alerta de subtensión** leyendo `get_throttled` cada minuto.
 - **Resolución objetivo: 1024 × 600.**
 
@@ -1068,17 +1166,17 @@ notas
 | **I²C SCL** (GY-91) | GPIO3 | 5 | |
 | **ROT_PUL** | GPIO17 | 11 | vía 2N2222 |
 | **ROT_DIR** | GPIO27 | 13 | vía 2N2222 |
-| **ROT_ENA** | GPIO22 | 15 | vía 2N2222 · **+ pull-up 10 kΩ a 3,3 V** |
+| **ROT_ENA** | GPIO22 | 15 | vía 2N2222 + 470 Ω · **pull-up 15 kΩ al +5 V del buck** (D-015) |
 | **SYR_PUL** | GPIO23 | 16 | vía 2N2222 |
 | **SYR_DIR** | GPIO24 | 18 | vía 2N2222 |
-| **SYR_ENA** | GPIO25 | 22 | vía 2N2222 · **+ pull-up 10 kΩ a 3,3 V** |
+| **SYR_ENA** | GPIO25 | 22 | vía 2N2222 + 470 Ω · **pull-up 15 kΩ al +5 V del buck** (D-015) |
 | **LED_PWM** | GPIO12 | 32 | PWM0 por hardware (RP1) |
 | **ES_ROT_MIN** (0°) | GPIO5 | 29 | NC, pull-up interno |
 | **ES_ROT_MAX** | GPIO6 | 31 | NC, pull-up interno |
 | **ES_LIN_HOME** | GPIO16 | 36 | NC, pull-up interno |
 | **ES_LIN_MAX** | GPIO26 | 37 | NC, pull-up interno |
-| **ES_SYR_UP** | GPIO20 | 38 | NC, pull-up interno · **bloquea la rotación** |
-| +3,3 V | — | 1 | GY-91 y los cinco finales de carrera |
+| **ES_SYR_UP** | GPIO20 | 38 | **NO** — normalmente abierto, no NC · pull-up interno · **bloquea la rotación** · D-007 |
+| +3,3 V | — | 1 | GY-91 y los cinco finales de carrera (los pull-ups de ENA van al +5 V del buck — D-015) |
 | GND | — | 6, 9, 14, 20, 25, 30, 34, 39 | |
 
 **Pines libres:** GPIO4, 7, 8, 9, 10, 11, 13, 14, 15, 18, 19, 21. Doce de reserva, incluido **GPIO13 (PWM1)** por si algún día hace falta una segunda salida PWM por hardware.
@@ -1213,7 +1311,7 @@ Durante el proyecto se produjeron dos guías en HTML. Su estado al 30 de noviemb
 | `software.html` — protocolo y arquitectura de software | **Mayormente correcta.** Le faltan los hallazgos posteriores: el resultado del plano tangente (§6), el carro de dos posiciones, el mapa de pines y la compensación de holgura. | Usable; conviene actualizarla. |
 | `goniometro.html` — cableado y costos | **Obsoleta y peligrosa si se usa para construir.** Describe brick de 24 V con jack de barril, buffers 74HCT125, TB6600 en cátodo común, 4 finales de carrera, MGN12, 608ZZ, husillo de 2 mm de avance y Pi 5 de 4 GB. Nada de eso está en el diseño actual. | **No construir a partir de ella.** Todo su contenido válido está incorporado a este documento. |
 
-**Lo que se rescató de `goniometro.html` y está ahora en las secciones 7.10, 7.11, 8.4, 8.5 y 14:** tierra en estrella, cableado NC de los finales de carrera, pull-up de ENA en el arranque, ausencia de pull-ups externos de I²C, ignorar el magnetómetro, PWM >20 kHz, perfil de paso y espera con rampas, comandos de diagnóstico, el detalle del bit 16 de `get_throttled`, la secuencia de encendido, los conectores dedicados del Pi 5 y el mapa de pines verificado contra el header físico.
+**Lo que se rescató de `goniometro.html` y está ahora en las secciones 7.10, 7.11, 8.4, 8.5 y 14:** tierra en estrella, cableado de los finales de carrera (NC en los cuatro límites, **NO** en `ES_SYR_UP` — D-007), pull-up de ENA (ahora desde el riel de 5 V — D-015), ausencia de pull-ups externos de I²C, ignorar el magnetómetro, PWM >20 kHz, perfil de paso y espera con rampas, comandos de diagnóstico, el detalle del bit 16 de `get_throttled`, la secuencia de encendido, los conectores dedicados del Pi 5 y el mapa de pines verificado contra el header físico.
 
 ### 16.1 Trampas del catálogo del proveedor
 
@@ -1310,7 +1408,7 @@ Estos faltan y son necesarios para enfocar bien el trabajo:
 
 **La electrónica:** una sola entrada IEC con switch y fusible, una fuente de 24 V al 54% de carga, un buck a 5 V al 48%, dos TB6600, adaptación de niveles con 2N2222 (no invertida), LED verde COB atenuado por PWM con MOSFET logic-level.
 
-**Los números que gobiernan el software:** 0,0375° por micropaso en rotación; 0,0056 µL por paso en dosificación; 8,9 pasos/s a 0,05 µL/s; campo de visión de 10 mm.
+**Los números que gobiernan el software:** 0,0375° por micropaso en rotación (incremento de medición: 7 micropasos = 0,2625°); 0,3125 µm de avance por micropaso en dosificación, con los µL/micropaso **solo desde calibración medida** (D-005); campo de visión de 10 mm.
 
 **El plan de software:** Python + OpenCV + PySide6 + lgpio sobre Bookworm. Abstracción de cámara con implementación de archivo para desarrollar contra un corpus grabado sin hardware. Detección de borde subpíxel por interpolación parabólica (~0,1 px). Validación contra OpenDrop.
 

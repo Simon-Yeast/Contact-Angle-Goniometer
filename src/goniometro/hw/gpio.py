@@ -97,8 +97,18 @@ class LgpioGpio(Gpio):
     def salida(self, pin: int, nivel: int) -> None:
         self._lg.gpio_claim_output(self._h, pin, nivel)
 
+    # Los microinterruptores rebotan 1–10 ms. En un límite el rebote falla al
+    # lado seguro, pero en ES_SYR_UP —que es un permiso— abortaría un barrido
+    # en curso, y ahora el permiso se lee en cada micropaso (A-10, D-014).
+    ANTIRREBOTE_US = 5000
+
     def entrada_pullup(self, pin: int) -> None:
         self._lg.gpio_claim_input(self._h, pin, self._lg.SET_PULL_UP)
+        try:
+            self._lg.gpio_set_debounce_micros(self._h, pin, self.ANTIRREBOTE_US)
+        except (AttributeError, self._lg.error):
+            # lgpio antiguo sin antirrebote: no es fatal, solo menos robusto.
+            pass
 
     def escribir(self, pin: int, nivel: int) -> None:
         self._lg.gpio_write(self._h, pin, nivel)

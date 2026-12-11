@@ -106,7 +106,12 @@ class Goniometro:
         self.cerrar()
 
     def muestrear_imu(self, n: int, periodo_s: float = 0.01) -> None:
-        """Llena la ventana de estabilidad con n lecturas."""
+        """Llena la ventana de estabilidad con n lecturas recién tomadas.
+
+        Limpia la ventana primero, para que `estable()` no pueda responder
+        con muestras de una tanda anterior (A-06).
+        """
+        self.estabilidad.limpiar()
         for _ in range(n):
             self.estabilidad.agregar(self.imu.leer())
             self.reloj.esperar(periodo_s)

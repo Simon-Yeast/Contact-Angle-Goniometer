@@ -151,3 +151,30 @@ def test_pasos_perdidos_desvian_el_modelo_pero_el_imu_ve_el_angulo_real(gonio):
     g.maquina.eje_rotacion.pasos_perdidos_cada = 0
     g.rotacion.home()
     assert g.maquina.eje_rotacion.posicion == 0
+
+
+def test_el_permiso_se_verifica_en_cada_micropaso(gonio):
+    """Bajar la jeringa a mano a mitad de un barrido debe detener la rotación.
+
+    Antes el permiso se leía una sola vez al entrar a _mover, así que un
+    traslado completo de 30° seguía su curso con la aguja dentro de la gota
+    (D-014). El carro de la jeringa es manual: nada impide que alguien lo
+    baje mientras la plataforma gira.
+    """
+    gonio.rotacion.home()
+    original = gonio.maquina.final_jeringa_arriba
+    lecturas = {"n": 0}
+
+    class SueltaAMitad:
+        cfg = original.cfg
+
+        def nivel(self):
+            lecturas["n"] += 1
+            return 1 if lecturas["n"] > 20 else 0   # NO sin accionar -> lee 1
+
+    gonio.gpio.finales[original.cfg.gpio] = SueltaAMitad()
+    antes = gonio.maquina.eje_rotacion.posicion
+    with pytest.raises(EnclavamientoActivo):
+        gonio.rotacion.ir_a_angulo(30)
+    recorrido = gonio.maquina.eje_rotacion.posicion - antes
+    assert 0 < recorrido < 800, f"se detuvo tras {recorrido} micropasos de 800"

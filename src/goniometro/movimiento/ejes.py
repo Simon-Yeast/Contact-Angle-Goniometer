@@ -90,6 +90,10 @@ class Eje:
         for dt in intervalos:
             if parar_si is not None and parar_si():
                 break
+            # El permiso se revisa en CADA micropaso, no solo al entrar: el carro
+            # de la jeringa es manual y una persona puede bajarlo en mitad de un
+            # barrido (D-014). Cuesta una lectura de GPIO, la misma que el final.
+            self._verificar_permiso()
             if final.accionado():
                 raise LimiteAlcanzado(f"{self.nombre}: {final.nombre} accionado tras {dados} micropasos")
             t += dt

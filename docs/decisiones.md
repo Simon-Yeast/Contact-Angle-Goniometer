@@ -13,13 +13,17 @@ Este registro manda sobre [`contexto.md`](contexto.md) cuando difieren.
 | [D-003](#d-003) | Perfil de velocidad según el tipo de movimiento | vigente |
 | [D-004](#d-004) | La posición es un modelo; α se mide con el IMU | vigente |
 | [D-005](#d-005) | µL/micropaso solo desde calibración | vigente |
-| [D-006](#d-006) | Drivers deshabilitados por defecto | vigente · falta verificar en hardware |
+| [D-006](#d-006) | Drivers deshabilitados por defecto | vigente · sus dos puntos abiertos los resuelve [D-015](#d-015) |
 | [D-007](#d-007) | ES_SYR_UP se cablea NO, no NC | vigente |
 | [D-008](#d-008) | Metas de exactitud y repetibilidad | vigente · sujeta al asesor |
 | [D-009](#d-009) | Referencias obsoletas en el contexto | vigente |
 | [D-010](#d-010) | PWM del LED por hardware | vigente · falta verificar en hardware |
 | [D-011](#d-011) | Chip GPIO detectado por etiqueta | vigente |
 | [D-012](#d-012) | Comillas obligatorias en el cableado del YAML | vigente |
+| [D-013](#d-013) | La estabilidad se mide por variación, no por magnitud | vigente |
+| [D-014](#d-014) | El permiso de rotación se verifica en cada micropaso | vigente |
+| [D-015](#d-015) | Pull-up de ENA desde el riel de 5 V · secuencia de apagado | vigente · falta medir la corriente del opto |
+| [D-016](#d-016) | El círculo se ajusta a la franja inferior del perfil | vigente |
 
 ---
 
@@ -280,3 +284,186 @@ YAML 1.1 (el que usa PyYAML) lee `NO` sin comillas como el booleano
 Todos los valores van como `"NC"` / `"NO"`, y la carga falla con un
 mensaje explícito si llega un booleano. Lo detectaron las pruebas del
 primer commit.
+
+
+## D-013
+
+**La estabilidad se mide por variación, no por magnitud.** · 2026-12-10
+· *Corrige `MonitorEstabilidad.giro_rms_dps`.*
+
+`giro_rms_dps()` calculaba el **RMS del módulo** de la velocidad angular.
+El zero-rate offset de fábrica del MPU9250/MPU6500 llega a **±5 °/s por
+eje**, es una constante que promediar no elimina, y el umbral es
+`umbral_giro_dps: 0.5`. Medido sobre la ventana de 50 muestras:
+
+| Sesgo del giroscopio | RMS del módulo | ¿estable? |
+|---|---|---|
+| ideal, sin sesgo | 0,085 °/s | sí |
+| optimista (~2,0 °/s) | 1,976 °/s | **no** |
+| típico (~5,4 °/s) | 5,388 °/s | **no** |
+| límite de spec (±5 por eje) | 8,666 °/s | **no** |
+
+Con un sensor físico, `estable()` habría devuelto `False` siempre y el
+instrumento se habría quedado esperando para capturar, indefinidamente.
+
+**El método ahora es `giro_desv_dps()`:** desviación estándar por eje,
+combinada en cuadratura. Es la misma métrica que ya usaba, y bien, el
+canal de aceleración. Es inmune al sesgo y sigue detectando la vibración:
+
+| | desviación por eje | ¿estable con umbral 0,5? |
+|---|---|---|
+| quieto, sesgo 8,7 °/s | 0,094 °/s | sí |
+| vibrando 2 °/s, sesgo 5,4 °/s | 3,254 °/s | no |
+
+El umbral de 0,5 °/s sigue sirviendo, así que no hubo que migrar la
+configuración.
+
+**Por qué las pruebas no lo atraparon, y qué se cambió para que no vuelva
+a pasar.** `ImuSimulado` generaba el giroscopio con media exactamente
+cero: el simulado era más perfecto que cualquier sensor real, justo en el
+eje donde estaba el error, y `test_quieto_es_estable` pasaba por una
+propiedad que el hardware no tiene. Ahora `ImuSimulado` tiene
+`sesgo_giro_dps` con valor **por defecto distinto de cero** `(3, −4, 2)`,
+y hay dos pruebas nuevas: una exige estabilidad con sesgo en el límite de
+especificación, y otra exige que la vibración se detecte **con** sesgo
+presente. Con la métrica vieja, las dos fallan — y también falla
+`test_quieto_es_estable`.
+
+## D-014
+
+**El permiso de rotación se verifica en cada micropaso.** · 2026-12-10
+· *Corrige `Eje._mover`.*
+
+`_verificar_permiso()` se llamaba una sola vez, al entrar a `_mover`. El
+final de carrera sí se leía en cada iteración; el permiso no.
+
+El carro de la jeringa es **manual** (contexto §6.6): nada impide que
+alguien lo baje mientras la plataforma gira. Soltando `ES_SYR_UP` en la
+lectura 20 de un traslado de 30°, el movimiento ejecutaba **800
+micropasos de 800** con la aguja dentro de la gota — exactamente la falla
+que el enclavamiento existe para impedir.
+
+Ahora el permiso se lee dentro del bucle, conservando también la
+verificación previa (esa evita habilitar el driver para nada). Cuesta una
+lectura de GPIO por micropaso: a 800 micropasos/s es irrelevante, y es la
+misma lectura que ya se hacía para el final de carrera.
+
+**Consecuencia:** como el permiso ahora se lee miles de veces por
+movimiento, un rebote del microinterruptor abortaría un barrido en curso.
+Por eso `entrada_pullup` aplica **antirrebote de 5 ms** por hardware
+(`gpio_set_debounce_micros`), con degradación limpia si la versión de
+lgpio no lo soporta.
+
+## D-015
+
+**El pull-up de ENA se toma del riel de 5 V del buck, no del 3,3 V del
+Pi. Y la secuencia de apagado es pantalla → espera → switch del AC09.**
+· 2026-12-10 · *Resuelve las dos preguntas que D-006 dejó abiertas.*
+
+D-006 dejó dos cosas por medir: si el riel de 3,3 V del Pi 5 se mantiene
+tras `shutdown`, y si el divisor contra el pull-down interno de ~50 kΩ
+alcanza para saturar el 2N2222. Las dos existían porque **el pull-up se
+alimentaba del propio Pi**, así que solo protegía mientras el Pi tuviera
+alimentación.
+
+El caso que importa: **`sudo shutdown` con el switch del AC09 todavía
+encendido.** Si el riel de 3,3 V cae y el de 24 V sigue vivo, ENA se va a
+0 V y los drivers quedan **habilitados**, con los dos motores energizados
+a su corriente del DIP hasta que alguien accione el switch. Eso puede
+durar segundos o toda la noche. No es peligroso para una persona —con
+PUL flotando el transistor queda cortado y no hay pulsos, así que no hay
+movimiento espurio— pero es calor, desgaste y ~10 W tirados.
+
+**La solución es de una resistencia: pull-up de 15 kΩ al riel de +5 V del
+buck en el nodo de base, y 470 Ω desde el GPIO** (antes 10 kΩ al 3,3 V y
+1 kΩ). Verificado por cálculo en los cuatro estados:
+
+| Estado | I de base | Ic disponible | Resultado |
+|---|---|---|---|
+| Pi apagado, ausente o arrancando | 0,290 mA | 21,8 mA (hacen falta 13) | **deshabilitado** |
+| Pi encendido, programa sin correr | 0,277 mA | 20,8 mA | **deshabilitado** |
+| Software pide deshabilitar | 5,93 mA | saturación profunda | deshabilitado |
+| Software pide habilitar | nodo a 0,15 V | cortado | habilitado |
+
+Margen del caso "habilitar": 0,43 V contra la tensión de base incluso a
+60 °C (con 10 kΩ/1 kΩ era de 0,125 V, así que también mejora eso). El
+GPIO entrega 5,6 mA por pin, límite 16 mA. Las resistencias las tiene la
+universidad: costo cero.
+
+**Queda por medir** la corriente real por el opto: se supone una
+resistencia interna de ~270 Ω en el TB6600, y los clones varían. Con
+470 Ω internos la corriente bajaría a 7,4 mA, por debajo del mínimo de
+8 mA — eso afectaría igual al diseño anterior, y es razón para medirlo en
+la puesta en marcha.
+
+**Sobre el apagado.** El switch del AC09 **es** el corte real de
+alimentación y está accesible con la caja cerrada; el botón físico del
+Pi 5 queda dentro y no cuenta. Pero el switch **no sustituye al apagado
+ordenado**: cortar en caliente es lo que arriesga el sistema de archivos.
+La secuencia es **"Apagar" en pantalla → esperar a que el Pi se detenga →
+switch del AC09**, y la interfaz debe indicar explícitamente cuándo es
+seguro accionarlo. Lo que pasa en la ventana entre esos dos últimos pasos
+es justamente lo que el pull-up al riel de 5 V resuelve.
+
+## D-016
+
+**El círculo se ajusta a la franja inferior del perfil, no al perfil
+completo.** · 2026-12-10 · *Corrige el contexto §10.3.*
+
+El contexto decía que el ajuste de círculo era *"el adecuado para
+vidrio"* con el criterio θ < 30°. Está al revés: **el criterio es número
+de Bond bajo, no ángulo bajo.** Sobre vidrio los ángulos son bajos, y
+para un volumen dado un ángulo bajo da una gota ancha y plana — justo
+donde la gravedad deforma más. La longitud capilar del agua es 2,72 mm y
+el radio de contacto la supera: 3 µL a 10° → Bo = 1,05; 10 µL a 10° →
+Bo = 2,34. Sobre PTFE a 110°, Bo = 0,12–0,26.
+
+Integrando Young–Laplace para la gota sésil real (integrador validado:
+con gravedad cero el sesgo sale 0,00° ± 0,014°) y ajustando un círculo
+por mínimos cuadrados **al perfil completo**, el sesgo sistemático es:
+
+| Gota | θ real | θ ajustado | Sesgo |
+|---|---|---|---|
+| 3 µL vidrio | 30° | 29,28° | −0,72° |
+| 5 µL vidrio | 30° | 29,00° | −1,00° |
+| 10 µL vidrio | 30° | 28,44° | −1,56° |
+| 10 µL vidrio | 50° | 47,99° | −2,01° |
+| 5 µL PTFE | 110° | 107,14° | −2,86° |
+
+La meta de D-008 es ±0,5° y el presupuesto óptico completo es
+0,14–0,42°: este sesgo es de 1 a 6 veces todo el presupuesto, y es
+**sistemático**, así que N = 5 no lo quita.
+
+**Ajustando solo la franja inferior el sesgo colapsa:**
+
+| Gota | 100% | 50% | **30%** | 20% |
+|---|---|---|---|---|
+| 3 µL a 30° | −0,72° | −0,09° | **−0,03°** | −0,01° |
+| 10 µL a 30° | −1,56° | −0,19° | **−0,06°** | −0,03° |
+| 10 µL a 50° | −2,01° | −0,23° | **−0,06°** | −0,01° |
+| 5 µL PTFE 110° | −2,86° | −0,48° | **−0,18°** | −0,09° |
+
+Con el **20–30% inferior** el sesgo baja de 2° a menos de 0,2° en todo el
+rango de trabajo, dentro del presupuesto. **No hace falta Young–Laplace
+para la gota sésil**; sigue siendo obligatorio para la gota pendiente.
+
+La fracción va en configuración, no como constante. Contrapartida: menos
+píxeles en el ajuste, así que la franja necesita altura suficiente — lo
+que **liga esta decisión a la escala real de la cámara**, todavía sin
+medir (auditoría A-11).
+
+**Decisión asociada sobre la extracción del borde.** Cerca del punto de
+contacto el borde forma ángulo θ con el vidrio, así que con θ = 10–30° es
+casi horizontal: un barrido del gradiente en x pasa casi tangente al
+borde y degrada la interpolación justo en el punto crítico. Para ángulos
+bajos el perfil se extrae como **y(x)**, buscando el borde a lo largo de
+cada columna. Para ángulos altos y(x) no es unívoca y hay que buscar en
+la dirección normal. Y la fórmula de interpolación parabólica necesita
+dos guardas que el contexto no tenía: descartar el punto si
+`g0 − 2·g1 + g2 = 0`, y acotar `|δ| ≤ 0,5`.
+
+**Consecuencia práctica para §13 paso 4.** OpenDrop usa Young–Laplace.
+Con un ajuste de círculo al perfil completo, la validación "coincidir
+dentro de ~0,5°" es **inalcanzable**: se perderían días buscando un bug
+que no existe, porque la diferencia sería el método. Ajustando la franja
+inferior deberían coincidir dentro de 0,2°.

@@ -44,9 +44,12 @@ class Imu(ABC):
 class MonitorEstabilidad:
     """Decide si el sistema está quieto como para capturar.
 
-    Usa una ventana de muestras: RMS de la velocidad angular y desviación
-    estándar del módulo de la aceleración. Es la base del indicador tipo
+    Usa una ventana de muestras: desviación estándar de la velocidad
+    angular y del módulo de la aceleración. Es la base del indicador tipo
     "estabilizador de cámara" de la interfaz.
+
+    Las dos métricas son de **variación**, no de magnitud, porque el sesgo
+    de un sensor real es una constante que el promedio no elimina (D-013).
     """
 
     def __init__(self, cfg: ImuCfg) -> None:
@@ -57,14 +60,43 @@ class MonitorEstabilidad:
     def agregar(self, m: MuestraImu) -> None:
         self._ventana.append(m)
 
+    def limpiar(self) -> None:
+        """Descarta la ventana. El cero de inclinación se conserva.
+
+        Hay que llamarla antes de cada tanda de muestreo: si no, quedan
+        muestras viejas y `estable()` puede responder por datos de hace
+        varios segundos. Con la ventana limpia, una tanda más corta que
+        `ventana_muestras` deja `llena()` en False y `estable()` en False,
+        que es el lado seguro (A-06).
+        """
+        self._ventana.clear()
+
+    def span_s(self) -> float:
+        """Tiempo que abarca la ventana. Útil para diagnóstico en la interfaz."""
+        if len(self._ventana) < 2:
+            return 0.0
+        return self._ventana[-1].t - self._ventana[0].t
+
     def llena(self) -> bool:
         return len(self._ventana) == self._ventana.maxlen
 
-    def giro_rms_dps(self) -> float:
-        if not self._ventana:
+    def giro_desv_dps(self) -> float:
+        """Variación de la velocidad angular en la ventana.
+
+        Desviación estándar por eje, combinada en cuadratura. **No** se usa
+        el RMS del módulo: el zero-rate offset de fábrica del MPU9250/6500
+        llega a ±5 °/s por eje, es una constante que promediar no elimina, y
+        con RMS esta compuerta nunca daría `True` en el equipo real (D-013).
+        """
+        n = len(self._ventana)
+        if n < 2:
             return math.inf
-        s = sum(gx * gx + gy * gy + gz * gz for gx, gy, gz in (m.giro_dps for m in self._ventana))
-        return math.sqrt(s / len(self._ventana))
+        total = 0.0
+        for k in range(3):
+            v = [m.giro_dps[k] for m in self._ventana]
+            media = sum(v) / n
+            total += sum((x - media) ** 2 for x in v) / (n - 1)
+        return math.sqrt(total)
 
     def acel_desv_g(self) -> float:
         if len(self._ventana) < 2:
@@ -76,7 +108,7 @@ class MonitorEstabilidad:
     def estable(self) -> bool:
         return (
             self.llena()
-            and self.giro_rms_dps() <= self.cfg.umbral_giro_dps
+            and self.giro_desv_dps() <= self.cfg.umbral_giro_dps
             and self.acel_desv_g() <= self.cfg.umbral_acel_desv_g
         )
 
@@ -96,6 +128,8 @@ class MonitorEstabilidad:
 _MPU_WHO_AM_I = 0x75
 _MPU_PWR_MGMT_1 = 0x6B
 _MPU_CONFIG = 0x1A
+_MPU_GYRO_CONFIG = 0x1B
+_MPU_ACCEL_CONFIG = 0x1C
 _MPU_ACCEL_XOUT_H = 0x3B
 _MPU_IDS = {0x71: "MPU9250", 0x73: "MPU9255", 0x70: "MPU6500", 0x68: "MPU6050"}
 
@@ -120,8 +154,19 @@ class Gy91(Imu):
         quien = self._bus.read_byte_data(cfg.direccion_mpu, _MPU_WHO_AM_I)
         # Muchos GY-91 traen un MPU6500 en vez del MPU9250 descontinuado.
         self.chip = _MPU_IDS.get(quien, f"desconocido (0x{quien:02X})")
-        self._bus.write_byte_data(cfg.direccion_mpu, _MPU_PWR_MGMT_1, 0x00)
+        # CLKSEL=1: PLL con referencia del giroscopio, más estable que el
+        # oscilador interno que deja el reset.
+        self._bus.write_byte_data(cfg.direccion_mpu, _MPU_PWR_MGMT_1, 0x01)
+        # El datasheet pide ~100 ms tras despertar antes de leer: sin esto las
+        # primeras muestras pueden salir basura (A-05).
+        self._reloj.esperar(0.1)
         self._bus.write_byte_data(cfg.direccion_mpu, _MPU_CONFIG, 0x03)  # filtro ~44 Hz
+        # Escalas EXPLÍCITAS, no heredadas del reset. Los valores de reset son
+        # los correctos (±250 °/s y ±2 g), pero si otro programa dejó el chip
+        # en ±8 g sin ciclo de alimentación, LSB_POR_G queda mal por un factor
+        # 4 y las lecturas salen erróneas en silencio (A-05).
+        self._bus.write_byte_data(cfg.direccion_mpu, _MPU_GYRO_CONFIG, 0x00)
+        self._bus.write_byte_data(cfg.direccion_mpu, _MPU_ACCEL_CONFIG, 0x00)
         self._t1, self._t2, self._t3 = self._iniciar_bmp()
 
     def _iniciar_bmp(self) -> tuple[int, int, int]:

@@ -14,9 +14,9 @@ pendiente). Trabajo de investigación, Universidad EIA.
 | Configuración de hardware y mapa de pines | ✅ |
 | Interfaces de hardware (GPIO, TB6600, finales, IMU, LED, cámara) | ✅ real + simulado |
 | Movimiento: homing, incrementos de medición, traslados con rampa, dosificación | ✅ probado en simulación |
-| Enclavamiento de rotación con la jeringa arriba | ✅ |
-| Compuerta de estabilidad por IMU | ✅ |
-| Pipeline de visión (borde subpíxel, línea base, ajuste, θ) | ⏳ siguiente |
+| Enclavamiento de rotación con la jeringa arriba | ✅ verificado en cada micropaso (D-014) |
+| Compuerta de estabilidad por IMU | ✅ inmune al sesgo del giroscopio (D-013) |
+| Pipeline de visión (borde subpíxel, línea base, ajuste, θ) | ⏳ siguiente · **leer D-016 antes de empezar** |
 | Secuencias de los ensayos A, B y C | ⏳ |
 | Interfaz táctil (PySide6, 1024×600) | ⏳ |
 | Verificación en hardware real | ⏳ falta el equipo armado |
@@ -24,13 +24,14 @@ pendiente). Trabajo de investigación, Universidad EIA.
 ## Documentación
 
 - [`docs/contexto.md`](docs/contexto.md): el razonamiento completo del
-  proyecto (física, mecánica, electrónica, plan de software). Congelado
-  al 30-nov-2026.
-- [`docs/decisiones.md`](docs/decisiones.md): decisiones y correcciones
-  posteriores, **incluidas las metas de exactitud**. Manda sobre el
-  contexto.
-- [`docs/pines.md`](docs/pines.md): mapa de pines y polaridades para
-  cablear.
+  proyecto (física, mecánica, electrónica, plan de software). Lleva
+  aplicadas las correcciones de D-002 a D-016.
+- [`docs/decisiones.md`](docs/decisiones.md): decisiones y correcciones,
+  **incluidas las metas de exactitud**. Manda sobre el contexto.
+- [`docs/pines.md`](docs/pines.md): mapa de pines, polaridades y la etapa
+  de ENA. **Es la referencia para cablear.**
+- [`docs/auditoria.md`](docs/auditoria.md): auditoría del código y de los
+  documentos, con lo verificado y lo que falta.
 
 ## Estructura
 
@@ -113,13 +114,25 @@ i2cdetect -y 1           # GY-91: 0x68 (MPU) y 0x76 (BMP280)
 vcgencmd get_throttled   # 0x0; repetir después de un barrido con motores y cámara
 ```
 
-Con multímetro: ENA (GPIO22 y GPIO25) debe estar en alto con el Pi
-encendido y el programa sin correr, **y también después de `sudo shutdown`
-con la alimentación conectada** (D-006).
+Con multímetro: ENA (GPIO22 y GPIO25) debe dejar el optoacoplador
+energizado —driver deshabilitado— con el Pi encendido y el programa sin
+correr, con el Pi apagado, y después de `sudo shutdown` con el switch del
+AC09 todavía encendido. Con el pull-up de 15 kΩ al riel de 5 V del buck
+(D-015) eso se cumple por diseño; **lo que hay que medir es la corriente
+por el opto: debe ser ≥ 8 mA.**
+
+### Apagado
+
+**"Apagar" en pantalla → esperar a que el Pi se detenga → switch del
+AC09.** El switch del AC09 es el corte real de alimentación y está
+accesible con la caja cerrada; el botón físico del Pi 5 queda dentro. El
+switch no sustituye al apagado ordenado: cortar en caliente es lo que
+arriesga el sistema de archivos.
 
 ### Pendientes de verificar en el Pi 5
 
 - Overlay y número de `pwmchip` del PWM por hardware en GPIO12 (D-010).
-- Estado de ENA tras `shutdown` con alimentación (D-006).
+- Corriente por el opto de ENA en los cuatro estados (D-015): se supuso
+  270 Ω de resistencia interna en el TB6600 y los clones varían.
 - Que el GY-91 reporte MPU9250 o MPU6500 (`Gy91.chip`).
 - Polaridad real de los módulos ENDSTOP-1 ([`docs/pines.md`](docs/pines.md)).

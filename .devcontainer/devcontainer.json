@@ -1,0 +1,30 @@
+{
+  "name": "Goniometro",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
+
+  // Escritorio ligero accesible por el navegador (noVNC en el puerto 6080).
+  // Es lo que permite ver y TOCAR la interfaz Qt desde una tablet, sin PC.
+  "features": {
+    "ghcr.io/devcontainers/features/desktop-lite:1": {
+      "password": "gonio",
+      "webPort": "6080",
+      "vncPort": "5901"
+    }
+  },
+  "forwardPorts": [6080],
+  "portsAttributes": {
+    "6080": { "label": "Escritorio (noVNC)", "onAutoForward": "notify" }
+  },
+
+  // Qt necesita estas bibliotecas del sistema; sin ellas el plugin xcb no carga
+  // y PySide6 falla con "no Qt platform plugin could be initialized".
+  "onCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0 libegl1 libgl1 libdbus-1-3 fonts-dejavu-core",
+  "postCreateCommand": "pip install -e '.[dev,ui]' && pytest -q",
+
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python"],
+      "settings": { "python.testing.pytestEnabled": true }
+    }
+  }
+}

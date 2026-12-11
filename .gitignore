@@ -14,3 +14,7 @@ config/calibracion.yaml
 datos/
 resultados/
 *.so
+
+# se generan con web/construir.py
+web/goniometro.html
+web/artefacto.html

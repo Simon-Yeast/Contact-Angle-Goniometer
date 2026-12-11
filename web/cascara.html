@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>El goniómetro funcionando</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --fg:#14171c; --fg2:#5b6472; --fg3:#858e9c;
+  --borde:#d8dde4; --linea:#eaedf1;
+  --acento:#1a6fd4; --ok:#1a7f37; --alerta:#9a6700; --mal:#c23a2b;
+  --sombra:0 1px 3px rgba(16,24,40,.08);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#15181d; --panel:#1e232b; --fg:#e6e9ef; --fg2:#99a2b0; --fg3:#78818f;
+  --borde:#2c3340; --linea:#252b34;
+  --acento:#58a6ff; --ok:#3fb950; --alerta:#d29922; --mal:#f85149;
+  --sombra:none; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#15181d; --panel:#1e232b; --fg:#e6e9ef; --fg2:#99a2b0; --fg3:#78818f;
+  --borde:#2c3340; --linea:#252b34;
+  --acento:#58a6ff; --ok:#3fb950; --alerta:#d29922; --mal:#f85149;
+  --sombra:none; color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);margin:0;
+  font:15px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:20px 56px}
+h1{font-size:1.45rem;margin:0 0 4px;letter-spacing:-.015em;text-wrap:balance}
+.sub{color:var(--fg2);font-size:.92rem;margin:0 0 18px;max-width:66ch}
+.caja{background:var(--panel);border:1px solid var(--borde);border-radius:10px;
+  padding:14px 16px;margin-bottom:14px;box-shadow:var(--sombra)}
+h2{font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;color:var(--fg3);
+  margin:0 0 9px;font-weight:700}
+.fila{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.pagina button{font:inherit;cursor:pointer;color:var(--fg);background:var(--panel);
+  border:1px solid var(--borde);border-radius:7px;padding:8px 13px;min-height:44px}
+.pagina button[aria-pressed=true]{border-color:var(--acento);color:var(--acento);font-weight:600}
+.chip{font-size:.86rem;white-space:nowrap}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--acento);height:44px}
+.ok-banner{display:flex;gap:9px;align-items:flex-start;
+  background:color-mix(in srgb,var(--ok) 10%,transparent);
+  border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);
+  border-radius:8px;padding:10px 13px;font-size:.9rem}
+.ok-banner b{color:var(--ok)}
+.tarjeta-cal{flex:none;border:2.5px dashed var(--acento);border-radius:3.2mm;
+  background:color-mix(in srgb,var(--acento) 8%,transparent);
+  display:grid;place-items:center;color:var(--acento);font-size:.78rem;
+  text-align:center;padding:4px;margin:11px 0}
+details{margin-top:9px}
+summary{cursor:pointer;color:var(--fg2);font-size:.9rem;padding:8px 0;min-height:44px;
+  display:flex;align-items:center}
+.nota{font-size:.86rem;color:var(--fg2);margin:9px 0 0;max-width:66ch}
+.nota b{color:var(--fg)}
+.scroll{overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+table.datos{border-collapse:collapse;width:100%;font-size:.86rem;min-width:380px}
+table.datos th,table.datos td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--linea)}
+table.datos th{color:var(--fg3);font-weight:700;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}
+table.datos td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bien{color:var(--ok);font-weight:600} .mal{color:var(--mal);font-weight:600}
+.regla{height:30px;position:relative;border-left:1px solid var(--fg3);margin:11px 0 2px}
+.regla i{position:absolute;top:0;width:1px;background:var(--fg3);height:7px}
+.regla i.cm{height:15px}
+.regla b{position:absolute;top:17px;font-size:.62rem;color:var(--fg3);
+  transform:translateX(-50%);font-weight:400}
+
+/* ---------- el instrumento ---------- */
+.marco{display:inline-block;padding:7px;background:#30353e;border-radius:7px;
+  box-shadow:0 2px 14px rgba(0,0,0,.3);max-width:100%;overflow:hidden}
+#envoltura{overflow:hidden}
+#pantalla{
+  width:1024px;height:600px;transform-origin:top left;position:relative;
+  background:#242830;color:#eceef2;overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  -webkit-user-select:none;user-select:none;
+}
+#pantalla *{box-sizing:border-box}
+#pantalla .vista{position:absolute;inset:0;padding:21px 27px;display:none;flex-direction:column}
+#pantalla .vista.on{display:flex}
+
+/* ACCIONABLE: contenedor relleno, borde, radio, altura fija. Cuatro señales a
+   propósito, para que si una se pierde queden las otras.
+   INFORMATIVO: ningún contenedor. Es la única regla y no tiene excepciones. */
+#pantalla .btn{
+  background:#2e333d;color:#eceef2;border:1px solid #5a6372;border-radius:11px;
+  min-height:84px;min-width:80px;padding:0 24px;font-size:20px;font-weight:600;
+  font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;
+  justify-content:center;gap:10px;
+}
+#pantalla .btn:active{background:#454c59}
+#pantalla .btn[disabled]{opacity:.38;cursor:default}
+#pantalla .btn.destructivo{background:transparent;color:#a8b0bd;border:2px solid #5a6372}
+#pantalla .btn.destructivo:active{background:#2e333d;color:#f0776c;border-color:#f0776c}
+#pantalla .btn.ayuda{min-width:60px;min-height:60px;padding:0;border-radius:30px;
+  font-size:28px;font-weight:700;color:#a8b0bd}
+#pantalla .btn.chico{min-height:60px;font-size:18px;padding:0 18px}
+
+#pantalla .cab{display:flex;align-items:center;gap:27px}
+#pantalla .titulo{font-size:24px;font-weight:700;letter-spacing:-.01em}
+#pantalla .etq{font-size:16px;color:#79828f;text-transform:uppercase;letter-spacing:.06em}
+#pantalla .cuerpo{font-size:18px;color:#a8b0bd}
+#pantalla .crece{flex:1}
+
+#pantalla .tarjetas{display:flex;gap:27px;margin-top:21px}
+#pantalla .tj{flex:1;background:#2e333d;border:1px solid #5a6372;border-radius:11px;
+  padding:17px 19px;cursor:pointer;display:flex;flex-direction:column;gap:7px;text-align:left;
+  font-family:inherit;color:inherit;min-height:84px}
+#pantalla .tj:active{background:#454c59}
+#pantalla .tj .k{font-size:15px;color:#79828f;letter-spacing:.08em;font-weight:700}
+#pantalla .tj .n{font-size:21px;font-weight:700}
+#pantalla .tj .p{font-size:16px;color:#a8b0bd;line-height:1.35}
+#pantalla .tj .r{font-size:15px;color:#7cc5ff;margin-top:auto}
+
+#pantalla .pasos{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+/* Las filas del operador llevan la altura táctil completa porque hay que
+   tocarlas. Las del equipo no se tocan, así que no gastan 12 mm cada una:
+   con siete pasos la pantalla no alcanza, y lo que se perdía era el botón de
+   iniciar, abajo del todo. */
+#pantalla .paso{display:flex;align-items:center;gap:14px;min-height:46px}
+#pantalla .paso.toca{min-height:84px}
+#pantalla .paso .num{width:34px;height:34px;border-radius:17px;flex:none;
+  display:grid;place-items:center;font-size:16px;font-weight:700;
+  background:transparent;border:2px solid #5a6372;color:#79828f}
+#pantalla .paso.hecho .num{border-color:#3fb950;color:#3fb950}
+#pantalla .paso .tx{flex:1;min-width:0}
+#pantalla .paso .tx .t{font-size:18px;font-weight:600}
+#pantalla .paso .tx .d{font-size:15px;color:#79828f;line-height:1.3}
+#pantalla .paso .q{font-size:14px;color:#79828f;text-transform:uppercase;
+  letter-spacing:.06em;flex:none;width:92px;text-align:right}
+
+#pantalla .visor{position:relative;width:496px;height:391px;background:#15181d;flex:none}
+#pantalla .visor canvas{position:absolute;inset:0;width:496px;height:391px;display:block}
+#pantalla .visor .vacio{position:absolute;inset:0;display:grid;place-items:center;
+  color:#454c59;font-size:17px}
+#pantalla .rejilla{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px;align-content:start}
+#pantalla .dato .e{font-size:15px;color:#79828f;text-transform:uppercase;letter-spacing:.06em;
+  min-height:19px}
+#pantalla .dato .v{font-size:23px;font-weight:700;font-family:ui-monospace,"DejaVu Sans Mono",monospace;
+  font-variant-numeric:tabular-nums}
+#pantalla .dato .v.vivo{color:#7cc5ff}
+#pantalla .dato .v.alerta{color:#e3b341}
+#pantalla .dato .v.alarma{color:#f0776c}
+#pantalla .dato .v.apagado{color:#454c59}
+
+#pantalla .tabla{display:grid;grid-template-columns:auto auto auto;gap:11px 34px;
+  align-content:start;margin-top:16px}
+#pantalla .tabla .c{font-size:15px;color:#79828f;letter-spacing:.02em}
+#pantalla .tabla .n{font-size:16px;color:#a8b0bd}
+#pantalla .tabla .m{font-size:24px;font-weight:700;color:#eceef2;
+  font-family:ui-monospace,"DejaVu Sans Mono",monospace;font-variant-numeric:tabular-nums}
+#pantalla .tabla .r{font-size:20px;color:#79828f;
+  font-family:ui-monospace,"DejaVu Sans Mono",monospace;font-variant-numeric:tabular-nums}
+
+#pantalla .aviso{font-size:16px;color:#79828f;line-height:1.3;min-height:40px}
+#pantalla .aviso.alerta{color:#e3b341}
+#pantalla .aviso.alarma{color:#f0776c}
+
+#capaAyuda{position:absolute;inset:0;background:#242830;display:none;
+  padding:21px 27px;flex-direction:column}
+#capaAyuda.on{display:flex}
+#capaAyuda .dib{flex:1;min-height:0;display:grid;place-items:center;padding:7px 0}
+#capaAyuda .dib svg{height:100%;width:auto;max-width:100%}
+#capaAyuda .pie{display:flex;align-items:center;gap:20px}
+#capaAyuda .cuenta{font-size:16px;color:#79828f;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap pagina">
+
+<h1>El goniómetro funcionando, sin internet</h1>
+<p class="sub">Esto es un solo archivo. La física, la cámara y la medición corren
+aquí dentro: el integrador de Young&ndash;Laplace, el dibujo de la gota con el
+desenfoque y el ruido del sensor, la detección del borde a nivel de subpíxel y
+el ajuste del círculo. Nada de esto pide red. Si lo guardas y abres el archivo
+con el avión encendido, funciona igual.</p>
+
+<section class="caja">
+<div id="auto"></div>
+<details id="manual">
+  <summary>Calibrar a mano, o usar otro dispositivo</summary>
+  <div class="fila" style="margin:4px 0 0">
+    <select id="disp" style="font:inherit;padding:10px;min-height:44px;border-radius:7px;
+      border:1px solid var(--borde);background:var(--panel);color:var(--fg);flex:1;min-width:200px"></select>
+  </div>
+  <p class="nota">O apoya una <b>tarjeta bancaria</b> sobre el vidrio y ajusta hasta
+  que el recuadro coincida. Todas miden 85,60 &times; 53,98&nbsp;mm (ISO&nbsp;7810 ID-1).</p>
+  <div class="fila"><input type="range" id="cal" min="1.6" max="16" step="0.005"></div>
+  <div class="scroll"><div class="tarjeta-cal" id="tarjetaCal"><span>85,60 &times; 53,98 mm</span></div>
+  <div class="regla" id="regla"></div></div>
+  <p class="nota" id="estadoCal"></p>
+</details>
+</section>
+
+<section class="caja">
+<h2>Simulación</h2>
+<div class="fila">
+  <span class="chip" style="color:var(--fg3)">Cámara</span>
+  <button class="chip" id="opUsb" aria-pressed="false">Microscopio USB · 640&times;480</button>
+  <button class="chip" id="opHq" aria-pressed="true">Cámara HQ · 2028&times;1520</button>
+  <span class="chip" style="color:var(--fg3);margin-left:8px">Velocidad</span>
+  <button class="chip" id="vel1" aria-pressed="true">1&times;</button>
+  <button class="chip" id="vel3" aria-pressed="false">3&times;</button>
+</div>
+<p class="nota" id="notaOptica"></p>
+</section>
+
+<div class="marco" id="marco"><div id="envoltura"><div id="pantalla">
+
+  <!-- ---------------------------------------------------------- INICIO -->
+  <div class="vista on" id="vInicio">
+    <div class="cab">
+      <div class="titulo">Goniómetro de ángulo de contacto</div>
+      <div class="crece"></div>
+      <button class="btn ayuda" data-ayuda="general" aria-label="Ayuda">?</button>
+    </div>
+    <div class="tarjetas" id="tarjetas"></div>
+    <div class="crece"></div>
+    <div class="etq" id="estadoInicio"></div>
+  </div>
+
+  <!-- ----------------------------------------------------- PREPARACIÓN -->
+  <div class="vista" id="vPrep">
+    <div class="cab">
+      <div class="titulo" id="prepTitulo"></div>
+      <div class="crece"></div>
+      <div class="etq" id="prepPide"></div>
+      <button class="btn ayuda" id="prepAyuda" aria-label="Ayuda">?</button>
+    </div>
+    <div class="pasos" id="prepPasos"></div>
+    <div class="crece"></div>
+    <div class="cab">
+      <button class="btn destructivo chico" id="prepVolver">Volver</button>
+      <div class="crece"></div>
+      <div class="cuerpo" id="prepAviso"></div>
+      <button class="btn" id="prepIniciar" disabled>Iniciar el ensayo</button>
+    </div>
+  </div>
+
+  <!-- ----------------------------------------------------------- CURSO -->
+  <div class="vista" id="vCurso">
+    <div class="cab">
+      <div class="titulo" id="curTitulo"></div>
+      <div class="etq" id="curFase"></div>
+      <div class="crece"></div>
+      <button class="btn ayuda" id="curAyuda" aria-label="Ayuda">?</button>
+    </div>
+    <div style="display:flex;gap:24px;margin-top:7px;flex:1;min-height:0">
+      <div style="display:flex;flex-direction:column;gap:14px;flex:none">
+        <div class="visor" id="visor">
+          <canvas id="lienzo"></canvas>
+          <canvas id="encima"></canvas>
+          <div class="vacio" id="visorVacio">sin imagen</div>
+        </div>
+        <div class="cab">
+          <button class="btn chico" id="curPausa">Pausar</button>
+          <div class="crece"></div>
+          <button class="btn destructivo chico" id="curAbortar">Abortar</button>
+        </div>
+      </div>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+        <div class="rejilla" id="curRejilla"></div>
+        <div class="crece"></div>
+        <div class="aviso" id="curAviso"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ------------------------------------------------------- RESULTADO -->
+  <div class="vista" id="vResultado">
+    <div class="cab">
+      <div class="titulo" id="resTitulo"></div>
+      <div class="crece"></div>
+      <div class="etq" id="resFecha"></div>
+    </div>
+    <div class="tabla" id="resTabla"></div>
+    <div class="crece"></div>
+    <div class="cab">
+      <button class="btn destructivo chico" id="resInicio">Al inicio</button>
+      <div class="crece"></div>
+      <div class="cuerpo" id="resNota"></div>
+      <button class="btn" id="resRepetir">Repetir</button>
+    </div>
+  </div>
+
+  <!-- ------------------------------------------------------------ AYUDA -->
+  <div id="capaAyuda">
+    <div class="cab">
+      <div class="titulo" id="ayTitulo"></div>
+      <div class="crece"></div>
+      <button class="btn ayuda" id="ayCerrar" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="cuerpo" id="ayDetalle" style="margin-top:4px"></div>
+    <div class="dib" id="ayDibujo"></div>
+    <div class="pie">
+      <button class="btn chico" id="ayAnterior">Anterior</button>
+      <div class="cuenta" id="ayCuenta"></div>
+      <div class="crece"></div>
+      <button class="btn chico" id="aySiguiente">Siguiente</button>
+    </div>
+  </div>
+
+</div></div></div>
+
+<section class="caja" style="margin-top:16px">
+<h2>Qué es botón y qué no</h2>
+<p class="nota" style="margin-top:0">Una sola regla, sin excepciones:
+<b>si tiene contenedor relleno, se toca; si no lo tiene, es un dato</b>. No es
+cuestión de color ni de relieve, que se pierden con la iluminación del
+laboratorio o si alguien cambia el tema. El error que esto evita es la falsa
+affordance: un número encajonado se ve igual que un botón, la persona lo toca,
+no pasa nada, y deja de confiar en lo que sí es tocable. La primera versión de
+esta pantalla lo tenía.</p>
+<p class="nota">Los botones miden 12&nbsp;mm de alto, que es el mínimo de la
+ISO&nbsp;9241-9 con guante puesto. Hay que volver a medirlo con el equipo armado
+y con guante de verdad.</p>
+</section>
+
+<section class="caja">
+<h2>Qué tan bien mide</h2>
+<p class="nota" style="margin-top:0">Esto no es una maqueta: la gota se dibuja
+desde la física, se le mete el desenfoque y el ruido del sensor, y el ángulo se
+mide sobre la imagen resultante sin saber de dónde salió. El error de la tabla
+es la diferencia contra el valor con el que se dibujó.</p>
+<div class="scroll"><table class="datos" id="tablaPrecision"></table></div>
+<p class="nota" id="notaPrecision"></p>
+</section>
+
+</div>
+</body>
+</html>

@@ -943,7 +943,7 @@ Captura → Corrección de distorsión → Canal verde → ROI
 
 ### 10.2 Detección de borde subpíxel — el núcleo
 
-El borde retroiluminado es una transición de intensidad. Se busca el máximo del gradiente e **interpola con una parábola** sobre tres píxeles:
+El borde retroiluminado es una transición de intensidad. Se busca el máximo del gradiente y se interpola. La primera versión usaba **una parábola** sobre tres píxeles:
 
 ```python
 g0, g1, g2 = grad[i-1], grad[i], grad[i+1]
@@ -951,7 +951,7 @@ delta = 0.5*(g0 - g2) / (g0 - 2*g1 + g2)
 borde_x = i + delta
 ```
 
-Precisión típica **~0,1 px**, diez veces mejor que la cuantización. La fórmula es el vértice de la parábola que pasa por los tres puntos; está verificada algebraicamente.
+La fórmula es el vértice de la parábola que pasa por los tres puntos y está verificada algebraicamente, pero **ya no se usa** (D-017): degenera cuando el borde cae cerca del centro de un píxel, y en su lugar se toma el **centroide del gradiente** en una ventana de ±3 píxeles, tanto para la línea base como para el borde de la gota. Precisión típica **~0,1 px**, diez veces mejor que la cuantización.
 
 > **Dos guardas que el fragmento no tiene.** Si `g0 − 2·g1 + g2 = 0` hay división por cero (pasa en rampas lineales y en zonas saturadas): hay que detectarlo y descartar el punto. Y conviene acotar `|δ| ≤ 0,5`: si el ajuste degenera, δ puede salirse de la ventana de tres píxeles y poner el borde donde no está.
 
@@ -1410,6 +1410,6 @@ Estos faltan y son necesarios para enfocar bien el trabajo:
 
 **Los números que gobiernan el software:** 0,0375° por micropaso en rotación (incremento de medición: 7 micropasos = 0,2625°); 0,3125 µm de avance por micropaso en dosificación, con los µL/micropaso **solo desde calibración medida** (D-005); campo de visión de 10 mm.
 
-**El plan de software:** Python + OpenCV + PySide6 + lgpio sobre Bookworm. Abstracción de cámara con implementación de archivo para desarrollar contra un corpus grabado sin hardware. Detección de borde subpíxel por interpolación parabólica (~0,1 px). Validación contra OpenDrop.
+**El plan de software:** Python + OpenCV + PySide6 + lgpio sobre Bookworm. Abstracción de cámara con implementación de archivo para desarrollar contra un corpus grabado sin hardware. Detección de borde subpíxel por centroide del gradiente (~0,1 px, D-017). Validación contra OpenDrop.
 
 **El riesgo principal:** la cámara definitiva está agotada, y con el microscopio USB una gota de agua sobre vidrio mide 19 píxeles de alto. Por eso se desarrolla sobre PTFE, donde mide 107.

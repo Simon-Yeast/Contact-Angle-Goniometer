@@ -130,10 +130,29 @@ def extraer_perfil(img: np.ndarray, y_base: float,
             continue
         i = int(filas[x])
         col = grad[:, x]
-        d = _subpixel(col, i)
-        if d == 0.0 and (i <= 0 or i >= len(col) - 1):
+        if i <= 0 or i >= len(col) - 1:
             continue
-        y = i + 0.5 + d                      # +0,5: diff está entre filas
+        # Centroide del gradiente, no parábola por tres puntos (D-017). Es el
+        # mismo cambio que ya se había hecho para la línea base y por la misma
+        # razón: si el borde cae cerca del centro de un píxel, dos gradientes
+        # vecinos empatan, el vértice de la parábola queda indeterminado y la
+        # cota de media celda lo deja corrido. En la línea base eso se vio
+        # enseguida porque es un escalón duro; en el borde de la gota tardó en
+        # verse porque sólo se nota donde hay pocos píxeles.
+        #
+        # Medido contra verdad de referencia, peor error de todo el barrido de
+        # 12° a 115° más cuatro gotas asimétricas:
+        #
+        #     cámara HQ          0,44°  →  0,44°   (sin cambio)
+        #     microscopio USB    2,81°  →  1,37°
+        #
+        # Lo que más dice no es el peor caso sino la dispersión: con parábola,
+        # dos casos separados por 0,1° de ángulo real —18/48 y 17,9/48,2— daban
+        # −0,09° y +1,69°, un salto de 1,8° sin nada físico detrás. Con
+        # centroide dan −1,37° y −1,19°. El sesgo que queda en el lado empinado
+        # con poca resolución es real y está en pendientes (P-05), pero un
+        # sesgo estable se puede caracterizar y un salto no.
+        y = _centroide(col, i) + 0.5         # +0,5: diff está entre filas
         if y >= y_base - 0.5:
             continue
         pts.append((x + 0.5, y))
@@ -286,6 +305,17 @@ def medir(img: np.ndarray, um_por_px: float, y_base: float | None = None,
         vacia.motivo = f"gota de {alto:.1f} px: demasiado plana para medir"
         return vacia
 
+    # Cuando la gota es demasiado baja, ESA es la razón, aunque el síntoma
+    # que aparezca sea otro. Con 24 px de alto la franja de ajuste tiene 9 px
+    # y el círculo del lado derecho puede no cortar la línea base: decirlo así
+    # manda a buscar el problema al ajuste, cuando lo que falta es óptica.
+    def _razon(sintoma: str) -> str:
+        if alto < ALTO_MINIMO_PX:
+            return (f"gota de solo {alto:.0f} px de alto "
+                    f"(mínimo {ALTO_MINIMO_PX:.0f}): el ángulo no es "
+                    f"defendible con esta óptica")
+        return sintoma
+
     if fraccion_franja is None:
         fraccion_franja = FRANJA
     corte = alto * fraccion_franja
@@ -297,11 +327,11 @@ def medir(img: np.ndarray, um_por_px: float, y_base: float | None = None,
         if m.sum() < 5:
             m = sel & (alturas <= alto * 0.5)
         if m.sum() < 3:
-            vacia.motivo = f"franja de ajuste del lado {lado} con muy pocos puntos"
+            vacia.motivo = _razon(f"franja de ajuste del lado {lado} con muy pocos puntos")
             return vacia
         aj = _ajustar_circulo(xs[m], ys[m])
         if aj is None:
-            vacia.motivo = f"el ajuste del lado {lado} no converge"
+            vacia.motivo = _razon(f"el ajuste del lado {lado} no converge")
             return vacia
         cx, cy, r = aj
         # Punto de contacto: donde el círculo corta la línea base.
@@ -310,7 +340,7 @@ def medir(img: np.ndarray, um_por_px: float, y_base: float | None = None,
         bajo = cy - y_base
         disc = r * r - bajo * bajo
         if disc <= 0:
-            vacia.motivo = f"el círculo del lado {lado} no corta la línea base"
+            vacia.motivo = _razon(f"el círculo del lado {lado} no corta la línea base")
             return vacia
         dx = math.sqrt(disc)
         xc = cx - dx if lado == "izq" else cx + dx

@@ -116,3 +116,34 @@ De contexto §18.3, todavía sin definir:
 | Husillo: una sola cresta de rosca vista de frente | §18.2 · si son cuatro, avanza 8 mm/vuelta y hay que devolverlo |
 | Distancia entre centros de la correa: 58,6 mm en CAD | §18.2 · si no alcanza, pedir la de 280 mm |
 | Temperatura de la carcasa de la fuente tras una hora | §18.2 · si pasa de 60 °C, revisar ventilación |
+
+## P-05 · Sesgo del lado empinado con poca resolución 🟠
+
+**Qué pasa.** Después de D-017 queda un sesgo de hasta −1,4° en el lado
+**empinado** de una gota asimétrica medida con el microscopio USB. Con la
+cámara HQ no aparece: el peor caso se queda en 0,44°. Es un problema de
+cuántos píxeles tiene la franja de ajuste de ese lado, no del estimador.
+
+**Por qué pasa.** Cerca del punto de contacto, el lado empinado avanza más en
+y que en x, así que el barrido por columnas le deja pocos puntos y mal
+repartidos. El lado tendido, en la misma gota, queda perfecto. Una sola
+decisión de barrido para los dos lados tiene que equivocarse en uno.
+
+**Lo que se intentó y no sirvió.** Elegir el barrido **por lado**, quedándose
+en cada lado con el conjunto de puntos que más caigan en su propia franja. En
+el puerto a JavaScript esto funciona y lleva el lado empinado de −9,2° a
+−0,2°, porque allí el conjunto alternativo es un barrido por filas que da
+puntos del flanco. En Python el conjunto alternativo es `extraer_contorno`,
+que traza la **silueta completa** e incluye el tramo horizontal pegado a la
+base; ajustar un círculo a eso da +119°. Para usarlo por lado habría que
+filtrar primero ese tramo basal, y eso no está hecho.
+
+**Qué haría falta.** O bien un barrido por filas propio en Python —el
+equivalente del que ya funciona en JavaScript—, o filtrar la silueta para
+quedarse sólo con el flanco. Lo segundo es menos código pero más frágil.
+
+**Cuánto corre.** No bloquea: con la cámara HQ, que es la que va en el equipo,
+el error está dentro del presupuesto. Pega sólo si en algún momento se decide
+medir en serio con el microscopio USB, y en el ensayo B, que es el único que
+produce gotas asimétricas.
+

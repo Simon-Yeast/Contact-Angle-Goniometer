@@ -1,0 +1,39 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
+<canvas id="c"></canvas><script src="motor.js"></script><script src="ensayos.js"></script><script>
+window.R8=(function(){
+  const o={barrido:[],ens:[]};
+  const ctx=document.getElementById('c').getContext('2d',{willReadFrequently:true});
+  // barrido de angulos, las dos opticas
+  for (const op of ['hq','usb'])
+  for (const [v,t] of [[10,12],[5,20],[10,30],[10,45],[5,60],[5,70],[5,90],[5,100],[5,110],[3,115]]) {
+    const opt=OPTICAS[op], t0=performance.now();
+    const r=render(ctx,{tipo:'sesil',volumenUl:v,thetaIzq:t,thetaDer:t,baseRel:0.78,
+      agujaR:0.359,agujaDentro:false,agujaVisible:false,sustrato:true,desplazamientoMm:0},opt);
+    const m=medir(r.im,opt.umPx);
+    o.barrido.push({op,v,t,alto:m.altoPx?+m.altoPx.toFixed(0):null,
+      med:m.valido?+m.thetaMedio.toFixed(2):null, err:m.valido?+(m.thetaMedio-t).toFixed(2):null,
+      modo:m.modo||'', rms:m.valido?+m.rms.toFixed(3):null, motivo:m.motivo,
+      ms:Math.round(performance.now()-t0)});
+  }
+  // los tres ensayos con la HQ
+  for (const k of ['A','B','C']) {
+    const e=ENSAYOS[k], ms=[], t0=performance.now(), opt=OPTICAS.hq;
+    let gp=0;
+    for (let t=0;t<=e.duracion;t+=3) {
+      const st=e.estado(t), r=render(ctx,st.escena,opt);
+      if (k==='C') {
+        const m=medirPendiente(r.im,opt.umPx,gp);
+        if (m.valido) { gp=m.gamma; ms.push({fase:st.fase,S:m.S,de:m.de,gamma:m.gamma}); }
+        else ms.push({fase:st.fase,S:0,de:0,gamma:0});
+      } else {
+        const m=medir(r.im,opt.umPx);
+        if (m.valido) ms.push({fase:st.fase,theta:m.thetaMedio,thetaIzq:m.thetaIzq,
+          thetaDer:m.thetaDer,alpha:st.inclinacionDeg,vIzq:st.thetaIzq,vDer:st.thetaDer});
+      }
+    }
+    o.ens.push({k,n:ms.length,res:e.resumen(ms),ms:Math.round(performance.now()-t0),
+                porCuadro:Math.round((performance.now()-t0)/(e.duracion/3))});
+  }
+  return o;
+})();
+</script></body></html>

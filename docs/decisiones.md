@@ -467,3 +467,56 @@ Con un ajuste de círculo al perfil completo, la validación "coincidir
 dentro de ~0,5°" es **inalcanzable**: se perderían días buscando un bug
 que no existe, porque la diferencia sería el método. Ajustando la franja
 inferior deberían coincidir dentro de 0,2°.
+
+## D-017
+
+**El borde de la gota se localiza con el centroide del gradiente, no con la
+parábola por tres puntos.**
+
+*Estado:* aceptada. Sustituye a la parte de D-016 que daba por buena la
+interpolación parabólica para el borde de la gota.
+
+**El problema.** La parábola por tres puntos degenera cuando el borde cae
+cerca del centro de un píxel: los dos gradientes vecinos empatan, el vértice
+queda indeterminado y la cota de media celda deja el punto corrido. Esto ya se
+había visto para la **línea base** —es un escalón duro y el defecto salta
+enseguida— y por eso ahí se usa el centroide desde hace rato. Lo que no se
+había visto es que el **borde de la gota** tiene el mismo defecto. Tardó en
+aparecer porque sólo se nota donde hay pocos píxeles, y el corpus de
+validación estaba dominado por la cámara HQ.
+
+**Lo medido.** Barrido de 12° a 115° más cuatro gotas asimétricas, contra
+verdad de referencia sintética. Peor error en valor absoluto:
+
+| cámara | parábola | centroide |
+|---|---|---|
+| HQ (4,93 µm/px) | 0,44° | 0,44° |
+| microscopio USB (15,62 µm/px) | **2,81°** | **1,37°** |
+
+Pero el peor caso no es lo que más dice. Con parábola, dos gotas separadas por
+0,1° de ángulo real —18/48 y 17,9/48,2— daban −0,09° y +1,69°: un salto de
+1,8° sin nada físico detrás. Con centroide dan −1,37° y −1,19°. Un sesgo
+estable se puede caracterizar y corregir; un salto de 1,8° que depende de
+dónde cayó el borde dentro del píxel, no.
+
+**Dónde pega esto.** En el **ensayo B**, que inclina la platina y por lo tanto
+mide gotas asimétricas a propósito. Con la parábola y el microscopio USB, una
+gota de 25°/40° se medía 25,9°/42,3°: el lado empinado 2,3° arriba. El ángulo
+de deslizamiento se habría leído mal y el error no habría sido obvio, porque
+el lado tendido salía bien.
+
+**Lo que no cambia.** La puerta de aceptación de cada columna sigue siendo de
+gradiente. Se probó cambiarla a contraste de columna —que es lo que hizo falta
+en el puerto a JavaScript, donde el desenfoque reparte el salto en tres
+píxeles— y en Python **empeora**: acepta columnas de más en las gotas que
+sobresalen y el error a 100° se va a +12°. El renderizador y el estimador no
+son los mismos en los dos lados, así que la puerta tampoco tiene por qué
+serlo.
+
+**Y un arreglo de redacción que no es cosmético.** Cuando la gota es demasiado
+baja, el ajuste del círculo puede fallar antes de que se llegue a mirar la
+altura, y entonces el motivo que se reportaba era «el círculo del lado derecho
+no corta la línea base». Eso manda a buscar el problema al ajuste cuando lo
+que falta es óptica. Ahora, si la gota no llega al mínimo de píxeles, ésa es
+la razón que se reporta, sea cual sea el síntoma.
+

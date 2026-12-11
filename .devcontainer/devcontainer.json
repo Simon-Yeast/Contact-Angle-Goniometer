@@ -18,7 +18,10 @@
 
   // Qt necesita estas bibliotecas del sistema; sin ellas el plugin xcb no carga
   // y PySide6 falla con "no Qt platform plugin could be initialized".
-  "onCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0 libegl1 libgl1 libdbus-1-3 fonts-dejavu-core",
+  // gcc compila el integrador de Young-Laplace (src/goniometro/fisica/yl.c).
+  // Sin el, el codigo funciona igual pero el respaldo en Python es ~50x mas
+  // lento y la interfaz no refresca bien.
+  "onCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0 libegl1 libgl1 libdbus-1-3 fonts-dejavu-core",
   "postCreateCommand": "pip install -e '.[dev,ui]' && pytest -q",
 
   "customizations": {

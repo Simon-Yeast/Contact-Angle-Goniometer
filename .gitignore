@@ -13,3 +13,4 @@ config/calibracion.yaml
 # Corpus de imágenes y resultados: pesan, van fuera del repositorio.
 datos/
 resultados/
+*.so

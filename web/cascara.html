@@ -5,331 +5,443 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>El goniómetro funcionando</title>
 <style>
-:root{
-  --bg:#f6f7f9; --panel:#fff; --fg:#14171c; --fg2:#5b6472; --fg3:#858e9c;
-  --borde:#d8dde4; --linea:#eaedf1;
-  --acento:#1a6fd4; --ok:#1a7f37; --alerta:#9a6700; --mal:#c23a2b;
-  --sombra:0 1px 3px rgba(16,24,40,.08);
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#15181d; --panel:#1e232b; --fg:#e6e9ef; --fg2:#99a2b0; --fg3:#78818f;
-  --borde:#2c3340; --linea:#252b34;
-  --acento:#58a6ff; --ok:#3fb950; --alerta:#d29922; --mal:#f85149;
-  --sombra:none; color-scheme:dark;
-}}
-:root[data-theme="dark"]{
-  --bg:#15181d; --panel:#1e232b; --fg:#e6e9ef; --fg2:#99a2b0; --fg3:#78818f;
-  --borde:#2c3340; --linea:#252b34;
-  --acento:#58a6ff; --ok:#3fb950; --alerta:#d29922; --mal:#f85149;
-  --sombra:none; color-scheme:dark;
-}
+/* ---- fuentes, incrustadas por construir.py --------------------------------
+   Lexend para el lenguaje. IBM Plex Mono para los números: Lexend NO tiene
+   cifras tabulares —`font-variant-numeric:tabular-nums` no le hace nada y el
+   «1» es un 20 % más angosto que el «0»— así que un valor que se refresca
+   ocho veces por segundo haría bailar toda la línea. Y Plex Sans griego solo
+   para θ, α y γ, que Lexend tampoco trae: sin esto caerían a la fuente del
+   sistema, distinta en la tablet y en la Raspberry. */
+@font-face{font-family:'Lexend';font-style:normal;font-weight:100 900;
+  font-display:block;src:url(fuentes/lexend.woff2) format('woff2')}
+@font-face{font-family:'Lexend';font-style:normal;font-weight:400;
+  font-display:block;unicode-range:U+0370-03FF;
+  src:url(fuentes/plexgriego-400.woff2) format('woff2')}
+@font-face{font-family:'Lexend';font-style:normal;font-weight:500 900;
+  font-display:block;unicode-range:U+0370-03FF;
+  src:url(fuentes/plexgriego-600.woff2) format('woff2')}
+@font-face{font-family:'PlexMono';font-style:normal;font-weight:400;
+  font-display:block;src:url(fuentes/plexmono-400.woff2) format('woff2')}
+@font-face{font-family:'PlexMono';font-style:normal;font-weight:500 800;
+  font-display:block;src:url(fuentes/plexmono-600.woff2) format('woff2')}
+</style>
+<style>/*TOKENS*/</style>
+<style>
+*{box-sizing:border-box;min-width:0}
+html{background:var(--papel)}
+body{margin:0;background:var(--papel);color:var(--tinta);
+  font:var(--w-texto) 16px/1.55 var(--letra);-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-*{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);margin:0;
-  font:15px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;
+
+/* ====================================================== la página que rodea */
+.hoja{max-width:1180px;margin:0 auto;
   padding-left:max(16px,env(safe-area-inset-left,0px));
-  padding-right:max(16px,env(safe-area-inset-right,0px));
-  padding-block:20px 56px}
-h1{font-size:1.45rem;margin:0 0 4px;letter-spacing:-.015em;text-wrap:balance}
-.sub{color:var(--fg2);font-size:.92rem;margin:0 0 18px;max-width:66ch}
-.caja{background:var(--panel);border:1px solid var(--borde);border-radius:10px;
-  padding:14px 16px;margin-bottom:14px;box-shadow:var(--sombra)}
-h2{font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;color:var(--fg3);
-  margin:0 0 9px;font-weight:700}
-.fila{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
-.pagina button{font:inherit;cursor:pointer;color:var(--fg);background:var(--panel);
-  border:1px solid var(--borde);border-radius:7px;padding:8px 13px;min-height:44px}
-.pagina button[aria-pressed=true]{border-color:var(--acento);color:var(--acento);font-weight:600}
-.chip{font-size:.86rem;white-space:nowrap}
-input[type=range]{flex:1;min-width:160px;accent-color:var(--acento);height:44px}
-.ok-banner{display:flex;gap:9px;align-items:flex-start;
-  background:color-mix(in srgb,var(--ok) 10%,transparent);
-  border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);
-  border-radius:8px;padding:10px 13px;font-size:.9rem}
-.ok-banner b{color:var(--ok)}
-.tarjeta-cal{flex:none;border:2.5px dashed var(--acento);border-radius:3.2mm;
-  background:color-mix(in srgb,var(--acento) 8%,transparent);
-  display:grid;place-items:center;color:var(--acento);font-size:.78rem;
-  text-align:center;padding:4px;margin:11px 0}
-details{margin-top:9px}
-summary{cursor:pointer;color:var(--fg2);font-size:.9rem;padding:8px 0;min-height:44px;
-  display:flex;align-items:center}
-.nota{font-size:.86rem;color:var(--fg2);margin:9px 0 0;max-width:66ch}
-.nota b{color:var(--fg)}
-.scroll{overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
-table.datos{border-collapse:collapse;width:100%;font-size:.86rem;min-width:380px}
-table.datos th,table.datos td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--linea)}
-table.datos th{color:var(--fg3);font-weight:700;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}
-table.datos td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
-.bien{color:var(--ok);font-weight:600} .mal{color:var(--mal);font-weight:600}
-.regla{height:30px;position:relative;border-left:1px solid var(--fg3);margin:11px 0 2px}
-.regla i{position:absolute;top:0;width:1px;background:var(--fg3);height:7px}
-.regla i.cm{height:15px}
-.regla b{position:absolute;top:17px;font-size:.62rem;color:var(--fg3);
+  padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:26px 64px}
+.hoja h1{margin:0;font-size:32px;font-weight:var(--w-cifra);letter-spacing:-.02em;
+  line-height:1.1;text-wrap:balance}
+.hoja h1+p{margin:10px 0 0;color:var(--tinta-suave);max-width:64ch}
+.hoja h2{margin:40px 0 8px;font-size:21px;font-weight:var(--w-titulo)}
+.hoja h2+p{margin:0 0 14px;color:var(--tinta-suave);max-width:70ch}
+.hoja p{margin:0 0 10px}
+.hoja b{font-weight:var(--w-medio)}
+.bloque{background:var(--superficie);border-radius:24px;padding:18px 20px;
+  margin-bottom:14px;box-shadow:var(--s-1)}
+.fila{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.nota{font-size:14.5px;color:var(--tinta-suave);margin:8px 0 0;max-width:70ch}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+table.datos{border-collapse:collapse;width:100%;font-size:14px;min-width:420px}
+table.datos th,table.datos td{text-align:left;padding:7px 11px;border-bottom:1px solid var(--linea)}
+table.datos th{color:var(--tinta-tenue);font-weight:var(--w-medio);font-size:12.5px;
+  text-transform:uppercase;letter-spacing:.06em}
+table.datos td.n{font-family:var(--cifras);font-size:13.5px;white-space:nowrap}
+.bien{color:var(--ok-hondo);font-weight:var(--w-medio)}
+.mal{color:var(--falla-hondo);font-weight:var(--w-medio)}
+.regla{height:28px;position:relative;border-left:1px solid var(--tinta-tenue);margin:10px 0 2px}
+.regla i{position:absolute;top:0;width:1px;background:var(--tinta-tenue);height:6px}
+.regla i.cm{height:14px}
+.regla b{position:absolute;top:16px;font-size:11px;color:var(--tinta-tenue);
   transform:translateX(-50%);font-weight:400}
+.tarjeta-cal{flex:none;border:2.5px dashed var(--acento);border-radius:12px;
+  background:var(--acento-nube);display:grid;place-items:center;color:var(--acento-hondo);
+  font-size:12.5px;text-align:center;padding:4px;margin:10px 0}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
+  min-height:44px;display:flex;align-items:center}
+.aviso-ok{display:flex;gap:10px;align-items:center;background:var(--ok-nube);
+  border-radius:14px;padding:12px 15px;font-size:14.5px;color:var(--ok-hondo)}
 
-/* ---------- el instrumento ---------- */
-.marco{display:inline-block;padding:7px;background:#30353e;border-radius:7px;
-  box-shadow:0 2px 14px rgba(0,0,0,.3);max-width:100%;overflow:hidden}
-#envoltura{overflow:hidden}
-#pantalla{
-  width:1024px;height:600px;transform-origin:top left;position:relative;
-  background:#242830;color:#eceef2;overflow:hidden;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-  -webkit-user-select:none;user-select:none;
-}
+/* ================================================== componentes compartidos
+   Mismo lenguaje en la página y en el instrumento. Lo que cambia entre los
+   dos es el TAMAÑO, no la forma: la página usa píxeles de navegador y la
+   pantalla usa los tokens derivados de milímetros. */
+.btn{--fondo:var(--acento);--fondo-p:var(--acento-pulsado);--texto:#fff;--canto-c:var(--acento-hondo);
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  min-height:48px;padding:0 22px;border:0;border-radius:var(--r-pildora);
+  background:var(--fondo);color:var(--texto);font-family:var(--letra);font-size:16px;
+  font-weight:var(--w-medio);line-height:1.2;cursor:pointer;
+  box-shadow:0 4px 0 var(--canto-c),var(--s-1);transform:translateY(0);
+  transition:transform .12s var(--curva),box-shadow .12s var(--curva),background-color .12s ease}
+.btn.hundido{background:var(--fondo-p);transform:translateY(4px);
+  box-shadow:0 0 0 var(--canto-c),0 1px 2px rgba(0,0,0,.15)}
+.btn:focus-visible{outline:3px solid var(--acento);outline-offset:4px}
+.btn.secundario{--fondo:var(--superficie);--fondo-p:var(--campo);--texto:var(--tinta);
+  --canto-c:var(--nube);box-shadow:0 4px 0 var(--canto-c),inset 0 0 0 1.5px var(--nube)}
+.btn.secundario.hundido{box-shadow:0 0 0 var(--canto-c),inset 0 0 0 1.5px var(--tinta-tenue)}
+.btn.peligro{--fondo:var(--falla);--fondo-p:var(--falla-hondo);--canto-c:var(--falla-hondo)}
+.btn.exito{--fondo:var(--ok);--fondo-p:var(--ok-hondo);--canto-c:var(--ok-hondo)}
+.btn.texto{--fondo:transparent;--fondo-p:var(--campo);--texto:var(--acento-hondo);
+  --canto-c:transparent;box-shadow:none}
+.btn.texto.hundido{box-shadow:none;transform:translateY(1px)}
+.btn:disabled{--fondo:var(--campo);--texto:var(--tinta-tenue);--canto-c:var(--nube);
+  cursor:not-allowed;box-shadow:0 2px 0 var(--canto-c)}
+/* sostener para confirmar: el anillo se llena mientras el dedo esté encima */
+.btn.sostener::after{content:"";position:absolute;inset:0;border-radius:inherit;
+  background:rgba(0,0,0,.24);transform-origin:0 50%;transform:scaleX(var(--carga,0));
+  transition:transform .1s linear;pointer-events:none}
+
+.palomita,.equis{display:inline-block;width:1em;height:1em;background:currentColor;flex:none}
+.palomita{height:.85em;clip-path:polygon(0 52%,22% 32%,40% 52%,78% 0,100% 22%,40% 100%)}
+.equis{width:.82em;height:.82em;
+  clip-path:polygon(22% 0,50% 28%,78% 0,100% 22%,72% 50%,100% 78%,78% 100%,50% 72%,22% 100%,0 78%,28% 50%,0 22%)}
+.marca{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;
+  color:#fff;font-size:15px;flex:none;
+  transition:background-color .25s ease,transform .3s var(--rebote)}
+.marca.ok{background:var(--ok)} .marca.no{background:var(--falla)}
+.marca.espera{background:var(--pendiente)}
+.marca.espera::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff}
+.marca.vacia{background:transparent;box-shadow:inset 0 0 0 3px var(--nube)}
+.marca.pop{animation:pop .35s var(--rebote)}
+@keyframes pop{from{transform:scale(.55)}to{transform:none}}
+
+.insignia{display:inline-flex;align-items:center;gap:8px;min-height:30px;
+  padding:0 12px 0 7px;border-radius:var(--r-pildora);font-size:14px;font-weight:var(--w-medio)}
+.insignia .marca{width:21px;height:21px;font-size:10px}
+.insignia.ok{background:var(--ok-nube);color:var(--ok-hondo)}
+.insignia.ok .marca{background:var(--ok)}
+.insignia.pendiente{background:var(--pendiente-nube);color:var(--pendiente-hondo)}
+.insignia.falla{background:var(--falla-nube);color:var(--falla-hondo)}
+.insignia.curso{background:var(--info-nube);color:var(--info-hondo)}
+.insignia.curso .marca{background:var(--info)}
+.insignia.curso .marca::before{content:"";width:7px;height:7px;border-radius:50%;
+  background:#fff;animation:late 1.3s ease-in-out infinite}
+@keyframes late{50%{transform:scale(.5);opacity:.55}}
+
+/* ======================================================== el instrumento */
+.marco{display:inline-block;padding:9px;background:#0C1417;border-radius:22px;
+  box-shadow:var(--s-3);max-width:100%;overflow:hidden}
+#envoltura{overflow:hidden;border-radius:12px}
+#pantalla{width:1024px;height:600px;transform-origin:top left;position:relative;
+  background:var(--papel);color:var(--tinta);overflow:hidden;
+  font-family:var(--letra);-webkit-user-select:none;user-select:none}
 #pantalla *{box-sizing:border-box}
-#pantalla .vista{position:absolute;inset:0;padding:21px 27px;display:none;flex-direction:column}
-#pantalla .vista.on{display:flex}
 
-/* ACCIONABLE: contenedor relleno, borde, radio, altura fija. Cuatro señales a
-   propósito, para que si una se pierde queden las otras.
-   INFORMATIVO: ningún contenedor. Es la única regla y no tiene excepciones. */
-#pantalla .btn{
-  background:#2e333d;color:#eceef2;border:1px solid #5a6372;border-radius:11px;
-  min-height:84px;min-width:80px;padding:0 24px;font-size:20px;font-weight:600;
-  font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;
-  justify-content:center;gap:10px;
-}
-#pantalla .btn:active{background:#454c59}
-#pantalla .btn[disabled]{opacity:.38;cursor:default}
-#pantalla .btn.destructivo{background:transparent;color:#a8b0bd;border:2px solid #5a6372}
-#pantalla .btn.destructivo:active{background:#2e333d;color:#f0776c;border-color:#f0776c}
-#pantalla .btn.ayuda{min-width:60px;min-height:60px;padding:0;border-radius:30px;
-  font-size:28px;font-weight:700;color:#a8b0bd}
-#pantalla .btn.chico{min-height:60px;font-size:18px;padding:0 18px}
+#pantalla .btn{min-height:var(--boton);padding:0 var(--e-5);font-size:var(--t-m);
+  box-shadow:0 var(--canto) 0 var(--canto-c),var(--s-1)}
+#pantalla .btn.hundido{transform:translateY(var(--canto));
+  box-shadow:0 0 0 var(--canto-c),0 1px 2px rgba(0,0,0,.15)}
+#pantalla .btn.secundario{box-shadow:0 var(--canto) 0 var(--canto-c),inset 0 0 0 2px var(--nube)}
+#pantalla .btn.secundario.hundido{box-shadow:0 0 0 var(--canto-c),inset 0 0 0 2px var(--tinta-tenue)}
+#pantalla .btn.grande{min-height:var(--boton-grande);padding:0 var(--e-6);
+  font-size:var(--t-l);font-weight:var(--w-titulo)}
+#pantalla .btn.compacto{min-height:var(--toque-min);padding:0 var(--e-4);font-size:var(--t-s)}
+#pantalla .btn.icono{width:var(--toque-min);min-width:var(--toque-min);
+  min-height:var(--toque-min);padding:0;font-size:var(--t-m)}
+#pantalla .btn:disabled{box-shadow:0 3px 0 var(--canto-c)}
+#pantalla .marca{width:var(--marca-a);height:var(--marca-h);font-size:var(--t-s)}
+#pantalla .insignia{min-height:var(--marca-h);padding:0 var(--e-3) 0 var(--e-1);
+  font-size:var(--t-s)}
+#pantalla .insignia .marca{width:var(--marca-chica-a);height:var(--marca-chica-h);font-size:12px}
 
-#pantalla .cab{display:flex;align-items:center;gap:27px}
-#pantalla .titulo{font-size:24px;font-weight:700;letter-spacing:-.01em}
-#pantalla .etq{font-size:16px;color:#79828f;text-transform:uppercase;letter-spacing:.06em}
-#pantalla .cuerpo{font-size:18px;color:#a8b0bd}
+#pantalla .vista{position:absolute;inset:var(--barra) 0 0 0;display:none;flex-direction:column;
+  padding:var(--e-4) var(--e-5) var(--e-4)}
+#pantalla .vista.on{display:flex;animation:entra .26s var(--curva)}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 #pantalla .crece{flex:1}
 
-#pantalla .tarjetas{display:flex;gap:27px;margin-top:21px}
-#pantalla .tj{flex:1;background:#2e333d;border:1px solid #5a6372;border-radius:11px;
-  padding:17px 19px;cursor:pointer;display:flex;flex-direction:column;gap:7px;text-align:left;
-  font-family:inherit;color:inherit;min-height:84px}
-#pantalla .tj:active{background:#454c59}
-#pantalla .tj .k{font-size:15px;color:#79828f;letter-spacing:.08em;font-weight:700}
-#pantalla .tj .n{font-size:21px;font-weight:700}
-#pantalla .tj .p{font-size:16px;color:#a8b0bd;line-height:1.35}
-#pantalla .tj .r{font-size:15px;color:#7cc5ff;margin-top:auto}
+/* barra superior: título, lo que está pasando, y la ayuda */
+#barra{position:absolute;inset:0 0 auto 0;height:var(--barra);display:flex;
+  align-items:center;gap:var(--e-4);padding:0 var(--e-5);background:var(--superficie);
+  box-shadow:0 1px 0 var(--linea);z-index:2}
+#barra h2{margin:0;font-size:var(--t-l);font-weight:var(--w-titulo);line-height:1.15}
+#barra small{display:block;font-size:var(--t-xs);color:var(--tinta-suave);font-weight:400}
 
-#pantalla .pasos{margin-top:12px;display:flex;flex-direction:column;gap:6px}
-/* Las filas del operador llevan la altura táctil completa porque hay que
-   tocarlas. Las del equipo no se tocan, así que no gastan 12 mm cada una:
-   con siete pasos la pantalla no alcanza, y lo que se perdía era el botón de
-   iniciar, abajo del todo. */
-#pantalla .paso{display:flex;align-items:center;gap:14px;min-height:46px}
-#pantalla .paso.toca{min-height:84px}
-#pantalla .paso .num{width:34px;height:34px;border-radius:17px;flex:none;
-  display:grid;place-items:center;font-size:16px;font-weight:700;
-  background:transparent;border:2px solid #5a6372;color:#79828f}
-#pantalla .paso.hecho .num{border-color:#3fb950;color:#3fb950}
-#pantalla .paso .tx{flex:1;min-width:0}
-#pantalla .paso .tx .t{font-size:18px;font-weight:600}
-#pantalla .paso .tx .d{font-size:15px;color:#79828f;line-height:1.3}
-#pantalla .paso .q{font-size:14px;color:#79828f;text-transform:uppercase;
-  letter-spacing:.06em;flex:none;width:92px;text-align:right}
+/* tarjetas del inicio: el panel informa, el botón es el único blanco */
+#tarjetas{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--e-4);flex:1;min-height:0}
+.tj{background:var(--superficie);border-radius:var(--r-xl);box-shadow:var(--s-2);
+  padding:var(--e-4) var(--e-4) 0;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tj .k{font-size:var(--t-xs);font-weight:var(--w-medio);letter-spacing:.1em;
+  color:var(--tinta-tenue)}
+.tj h3{margin:var(--e-1) 0 0;font-size:var(--t-l);font-weight:var(--w-titulo);line-height:1.15}
+.tj .q{margin:var(--e-1) 0 0;font-size:var(--t-s);color:var(--tinta-suave);line-height:1.3}
+.tj .dib{flex:1;min-height:0;margin:var(--e-2) 0}
+.tj .r{font-size:var(--t-xs);color:var(--tinta-suave);font-weight:var(--w-medio);
+  margin-bottom:var(--e-3)}
+.tj .btn{width:calc(100% + var(--e-4) * 2);margin:0 calc(var(--e-4) * -1);
+  border-radius:0;box-shadow:none}
+.tj .btn.hundido{transform:none;background:var(--acento-pulsado);box-shadow:none}
 
-#pantalla .visor{position:relative;width:496px;height:391px;background:#15181d;flex:none}
-#pantalla .visor canvas{position:absolute;inset:0;width:496px;height:391px;display:block}
-#pantalla .visor .vacio{position:absolute;inset:0;display:grid;place-items:center;
-  color:#454c59;font-size:17px}
-#pantalla .rejilla{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px;align-content:start}
-#pantalla .dato .e{font-size:15px;color:#79828f;text-transform:uppercase;letter-spacing:.06em;
-  min-height:19px}
-#pantalla .dato .v{font-size:23px;font-weight:700;font-family:ui-monospace,"DejaVu Sans Mono",monospace;
-  font-variant-numeric:tabular-nums}
-#pantalla .dato .v.vivo{color:#7cc5ff}
-#pantalla .dato .v.alerta{color:#e3b341}
-#pantalla .dato .v.alarma{color:#f0776c}
-#pantalla .dato .v.apagado{color:#454c59}
+/* filas de preparación: naranja hasta que se confirman, verdes después */
+#pasos{display:flex;flex-direction:column;gap:var(--e-2);margin-top:var(--e-2)}
+.item{display:flex;align-items:center;gap:var(--e-3);min-height:var(--boton-grande);
+  padding:0 var(--e-2) 0 var(--e-3);border-radius:var(--r-l);background:var(--pendiente-nube);
+  box-shadow:inset 0 0 0 2px var(--pendiente-borde);
+  transition:background-color .3s ease,box-shadow .3s ease}
+.item.ok{background:var(--ok-nube);box-shadow:inset 0 0 0 2px var(--ok-borde)}
+.item .tx{flex:1;min-width:0;line-height:1.25}
+.item .tx b{display:block;font-size:var(--t-m);font-weight:var(--w-medio)}
+.item .tx span{font-size:var(--t-s);color:var(--tinta-suave)}
+.item .lis{font-size:var(--t-s);color:var(--ok-hondo);font-weight:var(--w-medio);
+  padding-right:var(--e-3)}
+#luego{margin-top:var(--e-3);font-size:var(--t-s);color:var(--tinta-suave);line-height:1.35}
+/* El hueco que queda cuando el operador solo tiene uno o dos pasos: en vez
+   de aire, lo que va a salir del ensayo. */
+#vistazo{display:flex;align-items:center;gap:var(--e-4);background:var(--superficie);
+  border-radius:var(--r-l);box-shadow:var(--s-1);padding:var(--e-2) var(--e-4);
+  min-height:0;overflow:hidden;margin-top:var(--e-3)}
+#vistazo .dib{flex:0 0 38%;height:100%;min-height:0;display:grid;place-items:center}
+#vistazo .tx{flex:1;min-width:0}
+#vistazo .tx .rotulo{margin-bottom:var(--e-1)}
+#vistazo .tx b{display:block;font-size:var(--t-m);font-weight:var(--w-medio);line-height:1.25}
+#vistazo .tx span{font-size:var(--t-s);color:var(--tinta-suave);line-height:1.3}
+#luego b{color:var(--tinta);font-weight:var(--w-medio)}
+.pie{display:flex;align-items:center;gap:var(--e-4);padding-top:var(--e-3)}
+.pie .cuenta{font-size:var(--t-s);color:var(--tinta-suave)}
+.pie .cuenta b{font-size:var(--t-xl);color:var(--tinta);font-weight:var(--w-cifra);
+  font-family:var(--cifras)}
 
-#pantalla .tabla{display:grid;grid-template-columns:auto auto auto;gap:11px 34px;
-  align-content:start;margin-top:16px}
-#pantalla .tabla .c{font-size:15px;color:#79828f;letter-spacing:.02em}
-#pantalla .tabla .n{font-size:16px;color:#a8b0bd}
-#pantalla .tabla .m{font-size:24px;font-weight:700;color:#eceef2;
-  font-family:ui-monospace,"DejaVu Sans Mono",monospace;font-variant-numeric:tabular-nums}
-#pantalla .tabla .r{font-size:20px;color:#79828f;
-  font-family:ui-monospace,"DejaVu Sans Mono",monospace;font-variant-numeric:tabular-nums}
+/* el visor: recuadro oscuro aunque la interfaz sea clara */
+#curso{display:grid;grid-template-columns:500px 1fr;gap:var(--e-5);flex:1;min-height:0}
+#curso>div{min-height:0;overflow:hidden}
+#visor{width:500px;height:300px;border-radius:var(--r-m);background:var(--visor);
+  position:relative;overflow:hidden;box-shadow:inset 0 0 0 2px var(--visor-borde)}
+#visor canvas{position:absolute;inset:0;display:block}
+#leyenda{display:flex;gap:var(--e-3);margin-top:var(--e-2);font-size:var(--t-xs);
+  color:var(--tinta-suave);align-items:center;white-space:nowrap}
+#leyenda i{display:inline-block;width:20px;height:0;border-top-width:3px;
+  border-top-style:solid;margin-right:6px;vertical-align:middle}
+#leyenda span{white-space:nowrap}
 
-#pantalla .aviso{font-size:16px;color:#79828f;line-height:1.3;min-height:40px}
-#pantalla .aviso.alerta{color:#e3b341}
-#pantalla .aviso.alarma{color:#f0776c}
+.cifra{font-family:var(--cifras);font-size:var(--t-3xl);font-weight:var(--w-cifra);
+  letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+/* dos cifras lado a lado no caben a tamaño de titular: 63 px en Plex Mono son
+   229 px para «35,79°» y la tarjeta mide 222 */
+.cifra.doble{font-size:var(--t-2xl);letter-spacing:-.02em}
+.unidad{font-family:var(--letra);font-size:var(--t-m);color:var(--tinta-suave);
+  font-weight:var(--w-medio);margin-left:var(--e-1)}
+.rotulo{font-size:var(--t-xs);color:var(--tinta-tenue);font-weight:var(--w-medio);
+  letter-spacing:.07em;text-transform:uppercase;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rotulo .lit{text-transform:none}
+.rotulo .sim{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;
+  background:var(--info-nube);color:var(--info-hondo);font-size:calc(var(--t-xs) * .82);
+  letter-spacing:.02em;text-transform:none;vertical-align:1px}
+.tarjeta{background:var(--superficie);border-radius:var(--r-l);box-shadow:var(--s-1);
+  padding:var(--e-3) var(--e-4)}
+#principal{display:flex;gap:var(--e-4)}
+#principal .tarjeta{flex:1}
+/* el bloque que cede: si los datos no caben, se recortan ellos y no la
+   barra de avance ni el aviso, que son los que dicen cómo va la cosa */
+#secundarios{display:grid;grid-template-columns:1fr 1fr;gap:var(--e-2) var(--e-4);
+  margin-top:var(--e-3);align-content:start;flex:1;min-height:0;overflow:hidden}
+#secundarios .v{font-family:var(--cifras);font-size:var(--t-l);font-weight:var(--w-medio);
+  font-variant-numeric:tabular-nums;line-height:1.15}
+#secundarios .v.apagado{color:var(--tinta-tenue)}
+#secundarios .v.alerta{color:var(--pendiente-hondo)}
+.barra{height:12px;border-radius:6px;background:var(--campo);overflow:hidden;margin-top:var(--e-3)}
+.barra i{display:block;height:100%;width:0;border-radius:6px;background:var(--info);
+  transition:width .2s linear}
+#curAviso{font-size:var(--t-s);color:var(--tinta-suave);line-height:1.3;min-height:calc(var(--t-s) * 2.6)}
+#curAviso.alerta{color:var(--pendiente-hondo)} #curAviso.alarma{color:var(--falla-hondo)}
 
-#capaAyuda{position:absolute;inset:0;background:#242830;display:none;
-  padding:21px 27px;flex-direction:column}
-#capaAyuda.on{display:flex}
-#capaAyuda .dib{flex:1;min-height:0;display:grid;place-items:center;padding:7px 0}
-#capaAyuda .dib svg{height:100%;width:auto;max-width:100%}
-#capaAyuda .pie{display:flex;align-items:center;gap:20px}
-#capaAyuda .cuenta{font-size:16px;color:#79828f;font-variant-numeric:tabular-nums}
+/* resultado */
+#fin{flex:1;display:grid;grid-template-columns:auto 1fr;gap:var(--e-5);align-items:center;min-height:0}
+.sello{display:grid;place-items:center;width:var(--sello-a);height:var(--sello-h);
+  border-radius:50%;color:#fff;font-size:calc(var(--sello-h) * .46);box-shadow:var(--s-2);
+  animation:pop .5s var(--rebote)}
+.sello.ok{background:var(--ok)} .sello.no{background:var(--falla)}
+#fin h3{margin:0;font-size:var(--t-2xl);font-weight:var(--w-cifra);line-height:1.1}
+#fin p{margin:var(--e-1) 0 var(--e-3);color:var(--tinta-suave);font-size:var(--t-s)}
+#resumen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--e-2);
+  margin-bottom:var(--e-3)}
+#resumen div{background:var(--superficie);border-radius:var(--r-m);padding:var(--e-2) var(--e-3);
+  box-shadow:var(--s-1)}
+#resumen b{display:block;font-family:var(--cifras);font-size:var(--t-xl);
+  font-weight:var(--w-cifra);font-variant-numeric:tabular-nums;line-height:1.2}
+#resumen span{font-size:var(--t-xs);color:var(--tinta-suave)}
+#resumen em{display:block;font-size:var(--t-xs);color:var(--tinta-tenue);font-style:normal;
+  font-family:var(--cifras)}
+#resumen em .sim{display:inline-block;margin-left:5px;padding:0 5px;border-radius:999px;
+  background:var(--info-nube);color:var(--info-hondo);font-family:var(--letra);
+  font-size:calc(var(--t-xs) * .8)}
+#grafica{height:150px;margin-bottom:var(--e-3)}
+#grafica svg{display:block}
+
+/* la ayuda, encima de todo */
+#ayuda{position:absolute;inset:0;background:var(--papel);display:none;flex-direction:column;
+  padding:var(--e-4) var(--e-5);z-index:3}
+#ayuda.on{display:flex;animation:entra .22s var(--curva)}
+#ayuda .cab{display:flex;align-items:center;gap:var(--e-4)}
+#ayuda h3{margin:0;font-size:var(--t-xl);font-weight:var(--w-titulo)}
+#ayDib{flex:1;min-height:0;display:grid;place-items:center;
+  background:var(--superficie);border-radius:var(--r-l);box-shadow:var(--s-1);
+  margin:var(--e-3) 0;padding:var(--e-2)}
+#ayDib svg{max-height:100%;max-width:100%}
+#ayTexto{font-size:var(--t-s);color:var(--tinta-suave);line-height:1.4;
+  margin-bottom:var(--e-3);max-width:92ch}
+#ayTexto b{color:var(--tinta);font-weight:var(--w-medio)}
+#ayTexto p{margin:0 0 var(--e-1)}
+#ayPie{display:flex;align-items:center;gap:var(--e-4)}
+#ayCuenta{font-size:var(--t-s);color:var(--tinta-suave)}
 </style>
 </head>
 <body>
-<div class="wrap pagina">
+<main class="hoja">
 
 <h1>El goniómetro funcionando, sin internet</h1>
-<p class="sub">Esto es un solo archivo. La física, la cámara y la medición corren
-aquí dentro: el integrador de Young&ndash;Laplace, el dibujo de la gota con el
-desenfoque y el ruido del sensor, la detección del borde a nivel de subpíxel y
-el ajuste del círculo. Nada de esto pide red. Si lo guardas y abres el archivo
-con el avión encendido, funciona igual.</p>
+<p>Un solo archivo. La física, la cámara y la medición corren aquí dentro: el
+integrador de Young&ndash;Laplace, el dibujo de la gota con el desenfoque y el
+ruido del sensor, la detección del borde a nivel de subpíxel y el ajuste del
+círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
 
-<section class="caja">
-<div id="auto"></div>
-<details id="manual">
-  <summary>Calibrar a mano, o usar otro dispositivo</summary>
-  <div class="fila" style="margin:4px 0 0">
-    <select id="disp" style="font:inherit;padding:10px;min-height:44px;border-radius:7px;
-      border:1px solid var(--borde);background:var(--panel);color:var(--fg);flex:1;min-width:200px"></select>
-  </div>
-  <p class="nota">O apoya una <b>tarjeta bancaria</b> sobre el vidrio y ajusta hasta
-  que el recuadro coincida. Todas miden 85,60 &times; 53,98&nbsp;mm (ISO&nbsp;7810 ID-1).</p>
-  <div class="fila"><input type="range" id="cal" min="1.6" max="16" step="0.005"></div>
-  <div class="scroll"><div class="tarjeta-cal" id="tarjetaCal"><span>85,60 &times; 53,98 mm</span></div>
-  <div class="regla" id="regla"></div></div>
-  <p class="nota" id="estadoCal"></p>
-</details>
+<section class="bloque" style="margin-top:20px">
+  <div id="auto"></div>
+  <details id="manual">
+    <summary>Calibrar a mano, o usar otro dispositivo</summary>
+    <div class="fila" style="margin:4px 0 0">
+      <select id="disp" style="font:inherit;font-family:var(--letra);padding:11px;min-height:48px;
+        border-radius:12px;border:1.5px solid var(--nube);background:var(--superficie);
+        color:var(--tinta);flex:1;min-width:220px"></select>
+    </div>
+    <p class="nota">O apoya una <b>tarjeta bancaria</b> sobre el vidrio y ajusta hasta
+    que el recuadro coincida. Todas miden 85,60 &times; 53,98&nbsp;mm (ISO&nbsp;7810 ID-1).</p>
+    <div class="fila"><input type="range" id="cal" min="1.6" max="16" step="0.005"
+      style="flex:1;min-width:180px;accent-color:var(--acento);height:48px"></div>
+    <div class="scroll">
+      <div class="tarjeta-cal" id="tarjetaCal"><span>85,60 &times; 53,98 mm</span></div>
+      <div class="regla" id="regla"></div>
+    </div>
+    <p class="nota" id="estadoCal"></p>
+  </details>
 </section>
 
-<section class="caja">
-<h2>Simulación</h2>
-<div class="fila">
-  <span class="chip" style="color:var(--fg3)">Cámara</span>
-  <button class="chip" id="opUsb" aria-pressed="false">Microscopio USB · 640&times;480</button>
-  <button class="chip" id="opHq" aria-pressed="true">Cámara HQ · 2028&times;1520</button>
-  <span class="chip" style="color:var(--fg3);margin-left:8px">Velocidad</span>
-  <button class="chip" id="vel1" aria-pressed="true">1&times;</button>
-  <button class="chip" id="vel3" aria-pressed="false">3&times;</button>
-</div>
-<p class="nota" id="notaOptica"></p>
+<section class="bloque">
+  <div class="fila">
+    <span style="color:var(--tinta-tenue);font-size:14px">Cámara</span>
+    <button class="btn secundario" id="opUsb">Microscopio USB</button>
+    <button class="btn" id="opHq">Cámara HQ</button>
+    <span style="color:var(--tinta-tenue);font-size:14px;margin-left:8px">Velocidad</span>
+    <button class="btn secundario" id="vel1">1&times;</button>
+    <button class="btn secundario" id="vel3">3&times;</button>
+  </div>
+  <p class="nota" id="notaOptica"></p>
 </section>
 
 <div class="marco" id="marco"><div id="envoltura"><div id="pantalla">
 
-  <!-- ---------------------------------------------------------- INICIO -->
-  <div class="vista on" id="vInicio">
-    <div class="cab">
-      <div class="titulo">Goniómetro de ángulo de contacto</div>
-      <div class="crece"></div>
-      <button class="btn ayuda" data-ayuda="general" aria-label="Ayuda">?</button>
-    </div>
-    <div class="tarjetas" id="tarjetas"></div>
+  <div id="barra">
+    <h2 id="barTitulo">Goniómetro de ángulo de contacto<small id="barSub">listo</small></h2>
     <div class="crece"></div>
-    <div class="etq" id="estadoInicio"></div>
+    <span id="barEstado"></span>
+    <button class="btn secundario icono" id="barAyuda" aria-label="Ayuda">?</button>
   </div>
 
-  <!-- ----------------------------------------------------- PREPARACIÓN -->
-  <div class="vista" id="vPrep">
-    <div class="cab">
-      <div class="titulo" id="prepTitulo"></div>
-      <div class="crece"></div>
-      <div class="etq" id="prepPide"></div>
-      <button class="btn ayuda" id="prepAyuda" aria-label="Ayuda">?</button>
-    </div>
-    <div class="pasos" id="prepPasos"></div>
+  <!-- ------------------------------------------------------------ INICIO -->
+  <section class="vista on" id="vInicio">
+    <div id="tarjetas"></div>
+  </section>
+
+  <!-- ------------------------------------------------------- PREPARACIÓN -->
+  <section class="vista" id="vPrep">
+    <div id="pasos"></div>
+    <div id="luego"></div>
     <div class="crece"></div>
-    <div class="cab">
-      <button class="btn destructivo chico" id="prepVolver">Volver</button>
-      <div class="crece"></div>
-      <div class="cuerpo" id="prepAviso"></div>
-      <button class="btn" id="prepIniciar" disabled>Iniciar el ensayo</button>
-    </div>
-  </div>
-
-  <!-- ----------------------------------------------------------- CURSO -->
-  <div class="vista" id="vCurso">
-    <div class="cab">
-      <div class="titulo" id="curTitulo"></div>
-      <div class="etq" id="curFase"></div>
-      <div class="crece"></div>
-      <button class="btn ayuda" id="curAyuda" aria-label="Ayuda">?</button>
-    </div>
-    <div style="display:flex;gap:24px;margin-top:7px;flex:1;min-height:0">
-      <div style="display:flex;flex-direction:column;gap:14px;flex:none">
-        <div class="visor" id="visor">
-          <canvas id="lienzo"></canvas>
-          <canvas id="encima"></canvas>
-          <div class="vacio" id="visorVacio">sin imagen</div>
-        </div>
-        <div class="cab">
-          <button class="btn chico" id="curPausa">Pausar</button>
-          <div class="crece"></div>
-          <button class="btn destructivo chico" id="curAbortar">Abortar</button>
-        </div>
-      </div>
-      <div style="flex:1;min-width:0;display:flex;flex-direction:column">
-        <div class="rejilla" id="curRejilla"></div>
-        <div class="crece"></div>
-        <div class="aviso" id="curAviso"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ------------------------------------------------------- RESULTADO -->
-  <div class="vista" id="vResultado">
-    <div class="cab">
-      <div class="titulo" id="resTitulo"></div>
-      <div class="crece"></div>
-      <div class="etq" id="resFecha"></div>
-    </div>
-    <div class="tabla" id="resTabla"></div>
-    <div class="crece"></div>
-    <div class="cab">
-      <button class="btn destructivo chico" id="resInicio">Al inicio</button>
-      <div class="crece"></div>
-      <div class="cuerpo" id="resNota"></div>
-      <button class="btn" id="resRepetir">Repetir</button>
-    </div>
-  </div>
-
-  <!-- ------------------------------------------------------------ AYUDA -->
-  <div id="capaAyuda">
-    <div class="cab">
-      <div class="titulo" id="ayTitulo"></div>
-      <div class="crece"></div>
-      <button class="btn ayuda" id="ayCerrar" aria-label="Cerrar">&times;</button>
-    </div>
-    <div class="cuerpo" id="ayDetalle" style="margin-top:4px"></div>
-    <div class="dib" id="ayDibujo"></div>
+    <div id="vistazo"></div>
     <div class="pie">
-      <button class="btn chico" id="ayAnterior">Anterior</button>
-      <div class="cuenta" id="ayCuenta"></div>
+      <span class="cuenta" id="prepCuenta"></span>
       <div class="crece"></div>
-      <button class="btn chico" id="aySiguiente">Siguiente</button>
+      <button class="btn texto compacto" id="prepVolver">Volver</button>
+      <button class="btn grande" id="prepIniciar" disabled>Comenzar</button>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------- CURSO -->
+  <section class="vista" id="vCurso">
+    <div id="curso">
+      <div style="display:flex;flex-direction:column;min-width:0">
+        <div id="visor"><canvas id="lienzo"></canvas><canvas id="encima"></canvas></div>
+        <div id="leyenda"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;min-width:0">
+        <div id="principal"></div>
+        <div id="secundarios"></div>
+        <div id="curAviso"></div>
+        <div class="barra"><i id="avance"></i></div>
+      </div>
+    </div>
+    <div class="pie">
+      <span class="cuenta" id="curCuenta" style="font-size:var(--t-xs)"></span>
+      <div class="crece"></div>
+      <button class="btn secundario compacto" id="curPausa">Pausar</button>
+      <button class="btn peligro sostener compacto" id="curParar">Mantener para detener</button>
+    </div>
+  </section>
+
+  <!-- --------------------------------------------------------- RESULTADO -->
+  <section class="vista" id="vFin">
+    <div id="fin">
+      <span class="sello ok" id="sello"><span class="palomita"></span></span>
+      <div>
+        <h3 id="finTitulo"></h3>
+        <p id="finSub"></p>
+        <div id="resumen"></div>
+        <div id="grafica"></div>
+        <div class="fila" style="gap:var(--e-3)">
+          <button class="btn" id="finRepetir">Repetir</button>
+          <button class="btn secundario" id="finInicio">Al inicio</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------------- AYUDA -->
+  <div id="ayuda">
+    <div class="cab">
+      <h3 id="ayTitulo"></h3>
+      <div class="crece"></div>
+      <button class="btn secundario icono" id="ayCerrar" aria-label="Cerrar">
+        <span class="equis"></span></button>
+    </div>
+    <div id="ayDib"></div>
+    <div id="ayTexto"></div>
+    <div id="ayPie">
+      <button class="btn secundario compacto" id="ayAnterior">Anterior</button>
+      <span id="ayCuenta"></span>
+      <div class="crece"></div>
+      <button class="btn secundario compacto" id="aySiguiente">Siguiente</button>
     </div>
   </div>
 
 </div></div></div>
 
-<section class="caja" style="margin-top:16px">
-<h2>Qué es botón y qué no</h2>
-<p class="nota" style="margin-top:0">Una sola regla, sin excepciones:
-<b>si tiene contenedor relleno, se toca; si no lo tiene, es un dato</b>. No es
-cuestión de color ni de relieve, que se pierden con la iluminación del
-laboratorio o si alguien cambia el tema. El error que esto evita es la falsa
-affordance: un número encajonado se ve igual que un botón, la persona lo toca,
-no pasa nada, y deja de confiar en lo que sí es tocable. La primera versión de
-esta pantalla lo tenía.</p>
-<p class="nota">Los botones miden 12&nbsp;mm de alto, que es el mínimo de la
-ISO&nbsp;9241-9 con guante puesto. Hay que volver a medirlo con el equipo armado
-y con guante de verdad.</p>
-</section>
+<h2>Qué se toca y qué no</h2>
+<p>Una sola regla: <b>lo que tiene relleno y canto se toca; lo que no, es un dato</b>.
+El canto de cuatro décimas de milímetro bajo el botón es lo que lo hace parecer una
+tecla, y al tocarlo se hunde. Eso no es adorno: el panel es capacitivo y no tiene
+retorno táctil, así que lo único que confirma que el dedo entró es que algo cambie en
+la pantalla.</p>
+<p class="nota">La acción ocurre <b>al soltar</b> dentro del botón. Si el dedo se
+desliza fuera antes de soltar, se cancela. Con un dedo sobre una pantalla de siete
+pulgadas uno aterriza torcido y se corrige, y disparar al tocar convertiría cada
+corrección en un toque no querido. Lo destructivo va un paso más allá y hay que
+mantenerlo: no existe el detener por accidente.</p>
 
-<section class="caja">
 <h2>Qué tan bien mide</h2>
-<p class="nota" style="margin-top:0">Esto no es una maqueta: la gota se dibuja
-desde la física, se le mete el desenfoque y el ruido del sensor, y el ángulo se
-mide sobre la imagen resultante sin saber de dónde salió. El error de la tabla
-es la diferencia contra el valor con el que se dibujó.</p>
+<p>No es una maqueta: la gota se dibuja desde la física, se le mete el desenfoque y el
+ruido del sensor, y el ángulo se mide sobre la imagen resultante sin saber de dónde
+salió. El error de la tabla es la diferencia contra el valor con el que se dibujó.</p>
 <div class="scroll"><table class="datos" id="tablaPrecision"></table></div>
 <p class="nota" id="notaPrecision"></p>
-</section>
 
-</div>
+</main>
 </body>
 </html>

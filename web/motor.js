@@ -91,7 +91,10 @@ function sesilPorBase(baseMm, thetaDeg) {
   const th = thetaDeg * Math.PI / 180;
   const p = perfil(buscarBase(th, baseMm / 2000), 1, 0, th);
   const n = p.pts.length / 2, alto = p.pts[2 * n - 1];
-  return { altoMm: alto * 1000, baseMm: 2 * p.pts[2 * n - 2] * 1000, volumenUl: p.vol * 1e9 };
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(p.pts[2 * i] * 1000, (alto - p.pts[2 * i + 1]) * 1000);
+  return { medio: out, altoMm: alto * 1000, baseMm: 2 * p.pts[2 * n - 2] * 1000,
+           volumenUl: p.vol * 1e9 };
 }
 
 function sesilPorAltura(altoMm, thetaDeg) {
@@ -136,7 +139,14 @@ function pendiente(volUl, rAgujaMm) {
   const c = [];
   for (let i = n - 1; i >= 0; i--) c.push(-p.pts[2 * i] * 1000, p.pts[2 * i + 1] * 1000);
   for (let i = 0; i < n; i++) c.push(p.pts[2 * i] * 1000, p.pts[2 * i + 1] * 1000);
-  return { contorno: c, de, ds, S: de ? ds / de : 0, volumenUl: p.vol * 1e9,
+  /* `logrado` avisa cuando la gota pedida NO existe. Por encima de cierto
+   * volumen la gota se desprende, y el límite baja con γ: a 45 mN/m una gota
+   * de 12 µL no se sostiene en una aguja de 0,359 mm y la bisección se va
+   * contra el tope devolviendo 8,3 µL sin decir nada. Quien pida un volumen
+   * tiene que poder enterarse de que le dieron otro. */
+  const vol = p.vol * 1e9;
+  return { contorno: c, de, ds, S: de ? ds / de : 0, volumenUl: vol,
+           logrado: Math.abs(vol - volUl) < 0.02 * volUl,
            altoMm: p.pts[2 * n - 1] * 1000 };
 }
 

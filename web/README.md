@@ -25,7 +25,7 @@ Verificado contra verdad de referencia, de 12° a 115° (`web/verificar.py`):
 | cámara | peor error |
 |---|---|
 | HQ, 2028 × 1520 a 4,93 µm/px | 0,50° |
-| microscopio USB, 640 × 480 a 15,62 µm/px | 1,01°, y rechaza por debajo de 30° |
+| microscopio USB, 640 × 480 a 15,62 µm/px | 1,01°, y rechaza 2 de 10 casos |
 
 Los tres ensayos, de punta a punta, con la cámara HQ:
 
@@ -52,17 +52,69 @@ La página reconoce sola la Galaxy Tab S11 y otras tabletas comunes. Si no
 reconoce el dispositivo, se calibra apoyando una tarjeta bancaria sobre el
 vidrio.
 
+## El lenguaje visual
+
+Interfaz clara y amable, con el visor como recuadro **oscuro** insertado: la
+imagen de la cámara es un campo blanco brillante y un marco oscuro la encuadra
+sin cansar la vista en una sesión de quince minutos. Es lo que hacen las
+aplicaciones de cámara y de microscopía.
+
+**Una sola regla de qué se toca:** lo que tiene relleno y canto se toca; lo que
+no, es un dato. El canto de 0,75 mm bajo el botón es lo que lo hace parecer una
+tecla, y al tocarlo se hunde. No es adorno: el panel es capacitivo y no tiene
+retorno táctil, así que lo único que confirma que el dedo entró es que algo
+cambie en la pantalla.
+
+**La acción ocurre al soltar** dentro del botón; si el dedo se desliza fuera
+antes, se cancela. Con un dedo sobre una pantalla de siete pulgadas uno
+aterriza torcido y se corrige, y disparar al tocar convertiría cada corrección
+en un toque no querido. Lo destructivo hay que mantenerlo 1,2 s. En el
+instrumento esto sale gratis: `QPushButton` ya se comporta exactamente así.
+
+**El color dentro del visor significa geometría, no estado.** Magenta lo medido,
+ámbar la referencia, y la forma del trazo distingue contorno de tangente de
+línea base. Si el contorno fuera ámbar se leería como «atención» y las
+tangentes rojas como «falla», que son los colores de estado del resto.
+
 ## Archivos
 
 | archivo | qué tiene |
 |---|---|
+| `tokens.py` | **el único origen** de color, letra, espacio y tacto; genera `tokens.css` y mañana la hoja de Qt |
 | `motor.js` | Young–Laplace, gota colgante, cámara sintética, medición, inversión de γ |
 | `ensayos.js` | los tres ensayos como secuencias en el tiempo |
-| `ayuda.js` | las ilustraciones del paso a paso, dibujadas en SVG por código |
+| `dibujos.js` | las ilustraciones, generadas desde la física |
 | `interfaz.js` | calibración, las cuatro pantallas, la capa de ayuda |
 | `cascara.html` | el HTML y el CSS |
-| `construir.py` | los junta en `goniometro.html` |
+| `fuentes/` | Lexend, IBM Plex Mono y las griegas, con su licencia y su LEEME |
+| `construir.py` | los junta, incrusta las fuentes, y escribe `goniometro.html` |
 | `verificar.py` | comprueba los números en un Chromium sin ventana |
+
+## Los tokens van en milímetros
+
+La hoja de estilo de la que viene esto está hecha para un panel de 7 in de
+800 × 480, que da unos 5,25 px/mm. El nuestro es de 1024 × 600 en 154,21 ×
+85,92 mm: **6,64 px/mm en horizontal y 6,98 en vertical**. El mismo valor en
+píxeles sale aquí entre un 26 % y un 33 % más pequeño, y además los píxeles del
+panel no son cuadrados, así que un mismo número mide distinto según el eje.
+
+Por eso `tokens.py` lleva todo en milímetros y deriva los píxeles por eje: el
+espacio y los radios del horizontal, que es el que decide si tres tarjetas caben
+en 1024 px; la letra y las alturas táctiles del vertical, que es el que decide si
+se lee y si se alcanza con el dedo.
+
+## Lo que no sobrevive al puerto a Qt
+
+Para no diseñar algo que no se pueda construir en la Raspberry:
+
+| en la página | en PySide6 |
+|---|---|
+| variables CSS | se generan desde `tokens.py` a una hoja QSS |
+| `transform: translateY` del hundido | el canto es el borde inferior real: pasa de 5 px a 0 y el margen superior sube 5 |
+| `box-shadow` | no existe en QSS; `QGraphicsDropShadowEffect` rasteriza fuera de pantalla y compite con el lazo de medición. En el equipo se queda el canto duro, que es un borde y es gratis |
+| `color-mix()` | precalculado a hexadecimal en `tokens.py` |
+| `clip-path` de la palomita | `QPainterPath` |
+| `prefers-reduced-motion` | pasa a ser un ajuste del equipo |
 
 `goniometro.html` y `artefacto.html` se **generan**: no se editan a mano.
 

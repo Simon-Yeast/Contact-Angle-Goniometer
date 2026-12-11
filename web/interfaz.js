@@ -1,29 +1,30 @@
-/* La interfaz: las cuatro pantallas del instrumento más la capa de ayuda.
+/* La interfaz del instrumento.
  *
- * La pantalla se dibuja en un espacio de 1024 × 600 píxeles de diseño y se
- * escala al tamaño FÍSICO del panel real: 154,21 × 85,92 mm. El escalado es
- * distinto en horizontal y en vertical a propósito —el paso de píxel del panel
- * es 0,1506 × 0,1432 mm, o sea los píxeles son 5,2 % más anchos que altos— y
- * ésa es justo la clase de detalle que se pierde si uno mira la interfaz en el
- * monitor del PC y luego se encuentra con el equipo armado.
+ * La pantalla se dibuja en 1024 × 600 píxeles de diseño y se escala al tamaño
+ * FÍSICO del panel: 154,21 × 85,92 mm. El escalado es distinto en horizontal
+ * y en vertical a propósito, porque el paso de píxel es 0,1506 × 0,1432 mm y
+ * los píxeles son un 5,2 % más anchos que altos. Esa es justo la clase de
+ * detalle que se pierde si uno juzga la interfaz en el monitor del PC y luego
+ * se encuentra con el equipo armado.
  */
 
-/* ---------- Panel físico y calibración ----------------------------------- */
-const AW = 154.21, AH = 85.92;          /* área activa del LCD, en mm */
-const DW = 1024, DH = 600;              /* píxeles del panel */
-const CW = 85.60, CH = 53.98;           /* tarjeta ISO 7810 ID-1, en mm */
+const AW = 154.21, AH = 85.92, DW = 1024, DH = 600;
+const CW = 85.60, CH = 53.98;          /* tarjeta ISO 7810 ID-1 */
 
 const PERFILES = [
-  { id:'tabs11',  n:'Galaxy Tab S11 (11″)',        w:2560, h:1600, ppi:274 },
-  { id:'tabs11u', n:'Galaxy Tab S11 Ultra (14,6″)', w:2960, h:1848, ppi:239 },
-  { id:'tabs10',  n:'Galaxy Tab S10+ (12,4″)',     w:2800, h:1752, ppi:266 },
-  { id:'ipada',   n:'iPad Air 11″',                w:2360, h:1640, ppi:264 },
-  { id:'ipadp13', n:'iPad Pro 13″',                w:2752, h:2064, ppi:264 },
-  { id:'gen',     n:'Otro — calibrar con tarjeta', w:0,    h:0,    ppi:0 }
+  { id: 'tabs11',  n: 'Galaxy Tab S11 (11″)',         w: 2560, h: 1600, ppi: 274 },
+  { id: 'tabs11u', n: 'Galaxy Tab S11 Ultra (14,6″)', w: 2960, h: 1848, ppi: 239 },
+  { id: 'tabs10',  n: 'Galaxy Tab S10+ (12,4″)',      w: 2800, h: 1752, ppi: 266 },
+  { id: 'ipada',   n: 'iPad Air 11″',                 w: 2360, h: 1640, ppi: 264 },
+  { id: 'ipadp13', n: 'iPad Pro 13″',                 w: 2752, h: 2064, ppi: 264 },
+  { id: 'gen',     n: 'Otro — calibrar con tarjeta',  w: 0,    h: 0,    ppi: 0 }
 ];
 
 let mmpx = 3.7795, disposit = null;
+const $ = id => document.getElementById(id);
+const dec = (v, d) => v.toFixed(d).replace('.', ',');
 
+/* ------------------------------------------------------------ calibración */
 function detectar() {
   const dpr = window.devicePixelRatio || 1;
   const a = Math.round(Math.max(screen.width, screen.height) * dpr);
@@ -32,7 +33,8 @@ function detectar() {
     if (p.ppi && Math.abs(a - p.w) <= 24 && Math.abs(b - p.h) <= 24) return p;
   return null;
 }
-function mmpxDe(p) { return (p.ppi / 25.4) / (window.devicePixelRatio || 1); }
+const mmpxDe = p => (p.ppi / 25.4) / (window.devicePixelRatio || 1);
+
 function estimaNavegador() {
   try {
     const d = document.createElement('div');
@@ -45,56 +47,44 @@ function estimaNavegador() {
   return 3.7795;
 }
 
-const $ = id => document.getElementById(id);
-
 function aplicarEscala() {
-  /* Lo que cabe. Si el dispositivo es más angosto que 154 mm, se reduce todo
-   * por igual y se avisa: a tamaño menor que el real no se puede juzgar si un
-   * botón se alcanza con el dedo. */
-  const disponible = $('marco').parentElement.clientWidth - 24;
-  const anchoReal = AW * mmpx;
-  const f = Math.min(1, disponible / anchoReal);
+  const libre = $('marco').parentElement.clientWidth - 26;
+  const f = Math.min(1, libre / (AW * mmpx));
   const sx = (AW * mmpx * f) / DW, sy = (AH * mmpx * f) / DH;
-  const p = $('pantalla');
-  p.style.transform = 'scale(' + sx + ',' + sy + ')';
+  $('pantalla').style.transform = `scale(${sx},${sy})`;
   $('envoltura').style.width = Math.round(DW * sx) + 'px';
   $('envoltura').style.height = Math.round(DH * sy) + 'px';
-
   $('cal').value = mmpx;
   $('tarjetaCal').style.width = (CW * mmpx) + 'px';
   $('tarjetaCal').style.height = (CH * mmpx) + 'px';
-  $('estadoCal').textContent = '1 mm = ' + mmpx.toFixed(3) + ' px CSS' +
+  $('estadoCal').textContent = '1 mm = ' + dec(mmpx, 3) + ' px CSS' +
     (f < 1 ? '  ·  reducido al ' + Math.round(f * 100) + ' % porque no cabe a lo ancho'
            : '  ·  a tamaño real');
   regla();
 }
 
 function regla() {
-  let html = '';
+  let h = '';
   const n = Math.floor(Math.min(100, ($('marco').parentElement.clientWidth - 16) / mmpx));
   for (let i = 0; i <= n; i++) {
     const L = (i * mmpx).toFixed(2);
-    if (i % 10 === 0) html += '<i class="cm" style="left:' + L + 'px"></i><b style="left:' + L + 'px">' + (i / 10) + '</b>';
-    else if (i % 5 === 0) html += '<i style="left:' + L + 'px;height:11px"></i>';
-    else html += '<i style="left:' + L + 'px"></i>';
+    if (i % 10 === 0) h += `<i class="cm" style="left:${L}px"></i><b style="left:${L}px">${i / 10}</b>`;
+    else if (i % 5 === 0) h += `<i style="left:${L}px;height:10px"></i>`;
+    else h += `<i style="left:${L}px"></i>`;
   }
-  $('regla').innerHTML = html;
+  $('regla').innerHTML = h;
 }
 
 function pintarAuto() {
-  const auto = $('auto');
+  const a = $('auto');
   if (disposit && disposit.ppi) {
-    auto.innerHTML = '<div class="ok-banner"><span>✓</span><span>Calibrado para <b>' +
-      disposit.n + '</b>, ' + disposit.ppi + ' ppi. No hace falta la tarjeta.</span></div>';
+    a.innerHTML = `<div class="aviso-ok"><span class="marca ok" style="width:24px;height:24px;` +
+      `font-size:12px"><span class="palomita"></span></span><span>Calibrado para <b>` +
+      `${disposit.n}</b>, ${disposit.ppi} ppi. No hace falta la tarjeta.</span></div>`;
   } else {
-    auto.innerHTML = '<div class="fila"><span style="color:var(--fg2);font-size:.92rem;flex:1;' +
-      'min-width:200px">No reconocí este dispositivo, así que la escala es aproximada.</span>' +
-      '<button id="soytab">Soy una Galaxy Tab S11</button></div>';
-    const bt = $('soytab');
-    if (bt) bt.addEventListener('click', () => {
-      disposit = PERFILES[0]; mmpx = mmpxDe(disposit); $('disp').value = disposit.id;
-      guardar(); pintarAuto(); aplicarEscala();
-    });
+    a.innerHTML = `<div class="fila"><span style="color:var(--tinta-suave);flex:1;min-width:220px">` +
+      `No reconocí este dispositivo, así que la escala es aproximada.</span>` +
+      `<button class="btn" id="soytab">Soy una Galaxy Tab S11</button></div>`;
   }
 }
 function guardar() {
@@ -104,257 +94,411 @@ function guardar() {
   } catch (e) {}
 }
 
-/* ---------- Estado de la aplicación -------------------------------------- */
-const app = {
-  ensayo: null,
-  optica: 'hq',
-  paso: 1,
-  t: 0,
-  corriendo: false,
-  pausado: false,
-  muestras: [],
-  confirmados: [],
-  gammaPrevio: 0,
-  msCuadro: 0,
-  reloj: null
+/* =================================================== pulsación de botones
+ * Se hunde al tocar y la acción ocurre AL SOLTAR dentro. Si el dedo se
+ * desliza fuera antes de soltar, se cancela. Con un dedo sobre una pantalla
+ * de siete pulgadas uno aterriza torcido y se corrige; disparar al tocar
+ * convertiría cada corrección en un toque no querido, y el botón de detener
+ * está justo debajo del visor que estás mirando.
+ *
+ * En el instrumento esto sale gratis: QPushButton ya emite `clicked` al
+ * soltar dentro, muestra `:pressed` mientras está apretado y cancela si
+ * arrastras afuera. Aquí hay que escribirlo porque el navegador no lo hace. */
+const SOSTENER_MS = 1200;
+let activo = null, fuera = false, reloj = null;
+
+const dentro = (el, x, y) => {
+  const r = el.getBoundingClientRect();
+  return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8;
 };
 
-function ver(id) {
-  for (const v of document.querySelectorAll('#pantalla .vista')) v.classList.remove('on');
-  $(id).classList.add('on');
+function montarPulsacion() {
+  addEventListener('pointerdown', e => {
+    const b = e.target.closest('.btn');
+    if (!b || b.disabled) return;
+    activo = b; fuera = false; b.classList.add('hundido');
+    try { b.setPointerCapture(e.pointerId); } catch (_) {}
+    if (b.classList.contains('sostener')) {
+      const t0 = performance.now();
+      reloj = setInterval(() => {
+        const p = Math.min(1, (performance.now() - t0) / SOSTENER_MS);
+        b.style.setProperty('--carga', p);
+        if (p >= 1) {
+          clearInterval(reloj); reloj = null;
+          b.classList.remove('hundido'); b.style.setProperty('--carga', 0);
+          activo = null; hacer(b);
+        }
+      }, 16);
+    }
+  });
+  addEventListener('pointermove', e => {
+    if (!activo) return;
+    const d = dentro(activo, e.clientX, e.clientY);
+    fuera = !d;
+    activo.classList.toggle('hundido', d);
+  });
+  const soltar = (e, cancel) => {
+    if (!activo) return;
+    const b = activo; activo = null;
+    b.classList.remove('hundido');
+    if (reloj) {
+      clearInterval(reloj); reloj = null; b.style.setProperty('--carga', 0);
+      avisar('Soltaste antes de tiempo: no se detuvo. Hay que mantenerlo ' +
+             dec(SOSTENER_MS / 1000, 1) + ' s.', 'alerta');
+      return;
+    }
+    if (cancel || fuera || !dentro(b, e.clientX, e.clientY)) return;
+    hacer(b);
+  };
+  addEventListener('pointerup', e => soltar(e, false));
+  addEventListener('pointercancel', e => soltar(e, true));
+  addEventListener('click', e => {           /* teclado */
+    const b = e.target.closest('.btn');
+    if (b && e.detail === 0 && !b.disabled) hacer(b);
+  });
 }
 
-/* ---------- Pantalla de inicio ------------------------------------------- */
+function hacer(b) {
+  const f = ACCIONES[b.dataset.accion];
+  if (f) f(b);
+}
+
+/* ============================================================ el estado */
+const app = {
+  ensayo: null, optica: 'hq', paso: 1, t: 0,
+  corriendo: false, pausado: false, muestras: [], confirmados: [],
+  gammaPrevio: 0, msCuadro: 0, tic: null, ayIdx: 0, ayClaves: [],
+  off: null, roi: null
+};
+
+/* La ventana que se muestra del sensor.
+ *
+ * El campo de la cámara mide 10 mm de ancho y la gota de vidrio mide 0,85 mm
+ * de alto: a cuadro completo la gota ocupa el 8 % de la altura y no se ve
+ * nada útil, solo una barra negra de aguja. Un instrumento de verdad encuadra
+ * la región de interés, así que aquí también — y se dice el aumento en la
+ * leyenda, porque una vista ampliada sin avisar engaña sobre el tamaño real.
+ *
+ * La ventana se mueve suavizada entre cuadros: saltar de encuadre en cada
+ * captura marea y hace creer que la gota se está moviendo cuando la que se
+ * mueve es la cámara. */
+/* El visor tiene la forma de lo que mira.
+ *
+ * Una gota de agua sobre vidrio a 35° mide 5,6 mm de base y 0,85 de alto:
+ * seis veces y media más ancha que alta. En una ventana 4:3 ocupa el 13 % de
+ * la altura por mucho que se recorte, y lo que se ve es aire arriba y un
+ * bloque negro de sustrato abajo. No es un defecto del recorte, es que la
+ * caja tiene la proporción equivocada. Así que la caja cambia: apaisada para
+ * los ensayos de gota sésil, vertical para la gota colgante. */
+const VISOR = {
+  sesil:     { an: 500, al: 300 },
+  pendiente: { an: 330, al: 420 }
+};
+
+function montarVisor(clave) {
+  const v = VISOR[clave === 'C' ? 'pendiente' : 'sesil'];
+  const el = $('visor');
+  el.style.width = v.an + 'px';
+  el.style.height = v.al + 'px';
+  for (const c of el.querySelectorAll('canvas')) {
+    c.style.width = v.an + 'px';
+    c.style.height = v.al + 'px';
+  }
+  $('curso').style.gridTemplateColumns = v.an + 'px 1fr';
+  /* la relación de aspecto FÍSICA, que no es la de los píxeles de diseño
+   * porque los del panel no son cuadrados */
+  app.ar = (v.an / v.al) * (0.1506 / 0.1432);
+  app.lienzoAn = v.an * 2; app.lienzoAl = v.al * 2;
+}
+
+/* La ventana del sensor que se muestra, en píxeles de imagen. Se toma del
+ * tamaño de la gota y se suaviza entre cuadros: saltar de encuadre en cada
+ * captura hace creer que la gota se mueve cuando la que se mueve es la
+ * cámara. */
+function ventana(m, opt, clave) {
+  const AR = app.ar;
+  let cx, cy, an;
+  if (clave === 'C' && m && m.valido) {
+    an = Math.max(m.dePx * 1.3, m.altoPx * 1.22 * AR, 100);
+    cx = m.xCentro;
+    cy = m.yApice - m.altoPx * 0.5;
+  } else if (m && m.valido) {
+    const base = m.xDer - m.xIzq;
+    an = Math.max(base * 1.22, m.altoPx * 1.4 * AR, 120);
+    cx = 0.5 * (m.xIzq + m.xDer);
+    /* la línea base al 76 % de la altura: deja ver la aguja arriba y apenas
+     * una franja de sustrato abajo */
+    cy = m.yBase - (0.76 - 0.5) * (an / AR);
+  } else {
+    cx = opt.w / 2; an = opt.w; cy = opt.h / 2;
+  }
+  let al = an / AR;
+  if (an > opt.w) { an = opt.w; al = an / AR; }
+  if (al > opt.h) { al = opt.h; an = al * AR; }
+  const v = {
+    x: Math.max(0, Math.min(opt.w - an, cx - an / 2)),
+    y: Math.max(0, Math.min(opt.h - al, cy - al / 2)),
+    an, al
+  };
+  const p = app.roi;
+  if (p && p.opt === opt.id && p.clave === clave) {
+    const f = 0.3;
+    v.x = p.x + (v.x - p.x) * f; v.y = p.y + (v.y - p.y) * f;
+    v.an = p.an + (v.an - p.an) * f; v.al = p.al + (v.al - p.al) * f;
+  }
+  v.opt = opt.id; v.clave = clave;
+  app.roi = v;
+  return v;
+}
+
+function ver(id) {
+  for (const v of document.querySelectorAll('#pantalla .vista')) v.classList.toggle('on', v.id === id);
+}
+function barra(titulo, sub, estado) {
+  $('barTitulo').firstChild.textContent = titulo;
+  $('barSub').textContent = sub || '';
+  $('barEstado').innerHTML = estado || '';
+}
+const insignia = (clase, texto, marca) =>
+  `<span class="insignia ${clase}"><span class="marca ${marca || ''}">` +
+  (marca === 'ok' ? '<span class="palomita"></span>' :
+   marca === 'no' ? '<span class="equis"></span>' : '') + `</span>${texto}</span>`;
+
+function avisar(t, clase) {
+  const a = $('curAviso');
+  if (!a) return;
+  a.textContent = t;
+  a.className = clase || '';
+}
+
+/* ============================================================== INICIO */
 function montarInicio() {
-  const cont = $('tarjetas');
-  cont.innerHTML = '';
+  const c = $('tarjetas');
+  c.innerHTML = '';
   for (const k of ['A', 'B', 'C']) {
     const e = ENSAYOS[k];
-    const b = document.createElement('button');
-    b.className = 'tj';
-    b.innerHTML = '<div class="k">ENSAYO ' + k + '</div><div class="n">' + e.nombre +
-      '</div><div class="p">' + e.pregunta + '</div><div class="r">' + e.resultado + '</div>';
-    b.addEventListener('click', () => elegir(k));
-    cont.appendChild(b);
+    const d = document.createElement('div');
+    d.className = 'tj';
+    d.innerHTML = `<div class="k">ENSAYO ${k}</div><h3>${e.nombre}</h3>` +
+      `<div class="q">${e.pregunta}</div><div class="dib">${TARJETAS[k]()}</div>` +
+      `<div class="r">${e.resultado}</div>` +
+      `<button class="btn" data-accion="elegir" data-k="${k}">Comenzar ensayo ${k}</button>`;
+    c.appendChild(d);
   }
-  $('estadoInicio').textContent = 'Listo · agua destilada · 20 °C · ' +
-    OPTICAS[app.optica].nombre;
+  barra('Goniómetro de ángulo de contacto',
+    'agua destilada · 20 °C · ' + OPTICAS[app.optica].nombre,
+    insignia('ok', 'Listo', 'ok'));
+  ver('vInicio');
 }
 
-function elegir(k) {
-  app.ensayo = ENSAYOS[k];
-  app.confirmados = app.ensayo.pasos.map(() => false);
-  montarPreparacion();
+/* ========================================================= PREPARACIÓN */
+function montarPrep(k) {
+  const e = app.ensayo = ENSAYOS[k];
+  app.confirmados = e.pasos.map(() => true);
+  const c = $('pasos');
+  c.innerHTML = '';
+  let n = 0;
+  /* Solo los pasos del operador. Los del equipo estaban aquí y eran cinco
+   * filas que decían «el equipo»: no son una lista de verificación, son lo
+   * que va a pasar después. Ocupaban media pantalla y empujaban el botón de
+   * comenzar fuera del panel. */
+  e.pasos.forEach((p, i) => {
+    if (p.quien !== 'operador') return;
+    app.confirmados[i] = false;
+    n++;
+    const f = document.createElement('div');
+    f.className = 'item';
+    f.dataset.i = i;
+    f.innerHTML = `<span class="marca espera"></span><div class="tx"><b>${p.titulo}</b>` +
+      `<span>${p.detalle}</span></div><div class="lado">` +
+      `<button class="btn secundario compacto" data-accion="confirmar" data-i="${i}">Ya lo hice</button>` +
+      `</div>`;
+    c.appendChild(f);
+  });
+  $('luego').innerHTML = '<b>Después, el equipo:</b> ' +
+    e.pasos.filter(p => p.quien === 'equipo').map(p => p.titulo.toLowerCase()).join(' · ');
+  $('vistazo').innerHTML = `<div class="dib">${TARJETAS[e.clave]()}</div>` +
+    `<div class="tx"><div class="rotulo">Lo que sale de aquí</div>` +
+    `<b>${griego(e.resultado)}</b><span>${e.duracion} capturas · ` +
+    `${OPTICAS[app.optica].nombre}</span></div>`;
+  app.ayClaves = e.pasos.map(p => p.grafico);
+  revisarPrep();
   ver('vPrep');
 }
 
-/* ---------- Preparación -------------------------------------------------- */
-function montarPreparacion() {
-  const e = app.ensayo;
-  $('prepTitulo').textContent = 'Ensayo ' + e.clave + ' · ' + e.nombre;
-  $('prepAyuda').onclick = () => abrirAyuda(e, 0);
-  $('prepPide').textContent = 'lo que hay que hacer antes';
-
-  /* Sólo los pasos del operador. Los del equipo estaban aquí al principio y
-   * eran cinco filas que decían "el equipo": no son una lista de verificación,
-   * son lo que va a pasar después. Ocupaban media pantalla y empujaban el
-   * botón de iniciar fuera del panel. Ahora van abajo en una línea, y el
-   * detalle de cada uno está en la ayuda, que es donde se busca. */
-  const cont = $('prepPasos');
-  cont.innerHTML = '';
-  let n = 0;
-  e.pasos.forEach((p, i) => {
-    if (p.quien !== 'operador') { app.confirmados[i] = true; return; }
-    n++;
-    const fila = document.createElement('div');
-    fila.className = 'paso toca';
-    const num = document.createElement('div');
-    num.className = 'num'; num.textContent = String(n);
-    const tx = document.createElement('div');
-    tx.className = 'tx';
-    tx.innerHTML = '<div class="t">' + p.titulo + '</div><div class="d">' + p.detalle + '</div>';
-    const b = document.createElement('button');
-    b.className = 'btn';
-    b.textContent = 'Confirmar';
-    b.addEventListener('click', () => {
-      app.confirmados[i] = true;
-      fila.classList.add('hecho');
-      num.innerHTML = '✓';
-      b.disabled = true;
-      b.textContent = 'Confirmado';
-      revisarPreparacion();
-    });
-    const a = document.createElement('button');
-    a.className = 'btn ayuda';
-    a.setAttribute('aria-label', 'Cómo se hace: ' + p.titulo);
-    a.textContent = '?';
-    a.addEventListener('click', () => abrirAyuda(e, i));
-    fila.appendChild(num); fila.appendChild(tx); fila.appendChild(b); fila.appendChild(a);
-    cont.appendChild(fila);
-  });
-
-  const luego = document.createElement('div');
-  luego.className = 'cuerpo';
-  luego.style.marginTop = '14px';
-  luego.innerHTML = '<span style="color:#79828f">después, el equipo:</span> ' +
-    e.pasos.filter(p => p.quien === 'equipo').map(p => p.titulo.toLowerCase()).join(' → ');
-  cont.appendChild(luego);
-
-  revisarPreparacion();
+function confirmar(i) {
+  app.confirmados[i] = true;
+  const f = document.querySelector(`#pasos .item[data-i="${i}"]`);
+  if (!f) return;
+  f.classList.add('ok');
+  f.querySelector('.marca').className = 'marca ok pop';
+  f.querySelector('.marca').innerHTML = '<span class="palomita"></span>';
+  f.querySelector('.lado').innerHTML = '<span class="lis">Listo</span>';
+  revisarPrep();
 }
 
-function revisarPreparacion() {
+function revisarPrep() {
   const e = app.ensayo;
-  const faltan = e.pasos.filter((p, i) => p.bloqueante && !app.confirmados[i]);
-  $('prepIniciar').disabled = faltan.length > 0;
-  $('prepAviso').textContent = faltan.length
-    ? 'falta confirmar: ' + faltan.map(p => p.titulo.toLowerCase()).join(', ')
-    : e.pide.join('  ·  ');
+  const op = e.pasos.map((p, i) => [p, i]).filter(([p]) => p.quien === 'operador');
+  const hechos = op.filter(([, i]) => app.confirmados[i]).length;
+  const todo = hechos === op.length;
+  $('prepIniciar').disabled = !todo;
+  $('prepCuenta').innerHTML = `<b>${hechos}</b> de ${op.length} listas`;
+  barra('Ensayo ' + e.clave + ' · ' + e.nombre, 'preparación',
+    todo ? insignia('ok', 'Listo para comenzar', 'ok')
+         : insignia('pendiente', 'Falta ' + (op.length - hechos), 'espera'));
 }
 
-/* ---------- Paneles de datos, uno por ensayo ----------------------------- */
-const nada = { t: '—', c: 'apagado' };
-/* Coma decimal: el instrumento se usa aquí, y un punto en un número medido se
- * lee mal cuando al lado hay un separador de miles. */
-const dec = (v, d) => v.toFixed(d).replace('.', ',');
-const num = (v, d, u, c) => (v == null || !isFinite(v))
-  ? nada : { t: dec(v, d) + (u || ''), c: c || '' };
-
+/* =============================================================== CURSO */
 const PANELES = {
-  A: [
-    ['θ izquierda',   (s, m) => num(m && m.valido ? m.thetaIzq : null, 2, '°', 'vivo')],
-    ['θ derecha',     (s, m) => num(m && m.valido ? m.thetaDer : null, 2, '°', 'vivo')],
-    ['Asimetría',     (s, m) => num(m && m.valido ? m.asimetria : null, 2, '°')],
-    ['Ancho de base', (s, m) => num(m && m.valido ? m.baseMm : null, 3, ' mm')],
-    ['Volumen',       s => num(s.volumenUl, 2, ' µL')],
-    ['Alto en píxeles', (s, m) => num(m ? m.altoPx : null, 0, ' px')],
-    ['Medido − real', (s, m) => m && m.valido
-                        ? num(0.5 * (m.thetaIzq + m.thetaDer) - s.thetaIzq, 2, '°',
-                              Math.abs(0.5 * (m.thetaIzq + m.thetaDer) - s.thetaIzq) > 0.5 ? 'alerta' : '')
-                        : nada],
-    ['Residuo',       (s, m) => num(m && m.valido ? m.rms : null, 3, ' px')]
-  ],
-  B: [
-    ['θ izquierda',       (s, m) => num(m && m.valido ? m.thetaIzq : null, 2, '°', 'vivo')],
-    ['θ derecha',         (s, m) => num(m && m.valido ? m.thetaDer : null, 2, '°', 'vivo')],
-    ['Asimetría',         (s, m) => num(m && m.valido ? m.asimetria : null, 2, '°')],
-    ['Inclinación · IMU', s => num(s.inclinacionDeg, 3, '°', 'vivo')],
-    ['Ancho de base',     (s, m) => num(m && m.valido ? m.baseMm : null, 3, ' mm')],
-    ['Micropasos',        s => ({ t: String(Math.round(s.inclinacionDeg / 0.0375)), c: '' })],
-    ['Medido − real',     (s, m) => m && m.valido
-                            ? { t: dec(m.thetaIzq - s.thetaIzq, 2) + ' / ' +
-                                   dec(m.thetaDer - s.thetaDer, 2) + '°',
-                                c: Math.max(Math.abs(m.thetaIzq - s.thetaIzq),
-                                            Math.abs(m.thetaDer - s.thetaDer)) > 0.5 ? 'alerta' : '' }
-                            : nada],
-    ['Residuo',           (s, m) => num(m && m.valido ? m.rms : null, 3, ' px')]
-  ],
-  C: [
-    ['Diámetro de',     (s, m) => num(m && m.valido ? m.de : null, 3, ' mm', 'vivo')],
-    ['Diámetro ds',     (s, m) => num(m && m.valido ? m.ds : null, 3, ' mm', 'vivo')],
-    ['Factor S = ds/de', (s, m) => num(m && m.valido ? m.S : null, 4, '')],
-    ['γ medida',        (s, m) => num(m && m.valido && m.gamma ? m.gamma * 1000 : null, 2, ' mN/m', 'vivo')],
-    ['Volumen',         s => num(s.volumenUl, 2, ' µL')],
-    ['Alto / ancho',    (s, m) => m && m.altoPx && m.dePx
-                          ? { t: dec(m.altoPx / m.dePx, 2),
-                              c: m.altoPx / m.dePx < 1 ? 'alerta' : '' } : nada],
-    ['Error de γ',      (s, m) => m && m.valido && m.gamma
-                          ? num(m.gamma * 1000 - GAMMA * 1000, 2, ' mN/m',
-                                Math.abs(m.gamma - GAMMA) * 1000 > 1 ? 'alerta' : '')
-                          : nada],
-    ['Valor tabulado',  () => ({ t: '72,80 mN/m', c: '' })]
-  ]
+  A: {
+    principal: (s, m) => [
+      ['θ izquierda', m && m.valido ? dec(m.thetaIzq, 2) + '°' : '—'],
+      ['θ derecha', m && m.valido ? dec(m.thetaDer, 2) + '°' : '—']],
+    segundos: [
+      ['Asimetría', (s, m) => m && m.valido ? dec(m.asimetria, 2) + '°' : null],
+      ['Ancho de base', (s, m) => m && m.valido ? dec(m.baseMm, 3) + ' mm' : null],
+      ['Volumen', s => dec(s.volumenUl, 2) + ' µL'],
+      ['Alto de la gota', (s, m) => m && m.altoPx ? m.altoPx.toFixed(0) + ' px' : null],
+      ['Residuo', (s, m) => m && m.valido ? dec(m.rms, 3) + ' px' : null],
+      ['Medido − real', (s, m) => m && m.valido
+        ? [dec(0.5 * (m.thetaIzq + m.thetaDer) - s.thetaIzq, 2) + '°',
+           Math.abs(0.5 * (m.thetaIzq + m.thetaDer) - s.thetaIzq) > 0.5] : null, true]],
+    leyenda: 'sesil'
+  },
+  B: {
+    /* Un solo titular: α ES el resultado del ensayo B. Dos cifras grandes al
+     * lado no caben —«23,8 · 41,0°» son doce glifos— y partirlas en dos
+     * líneas rompe la tarjeta. */
+    principal: s => [['Inclinación de la platina', dec(s.inclinacionDeg, 3) + '°']],
+    segundos: [
+      ['θ izquierda', (s, m) => m && m.valido ? dec(m.thetaIzq, 2) + '°' : null],
+      ['θ derecha', (s, m) => m && m.valido ? dec(m.thetaDer, 2) + '°' : null],
+      ['Asimetría', (s, m) => m && m.valido ? dec(m.asimetria, 2) + '°' : null],
+      ['Micropasos', s => String(Math.round(s.inclinacionDeg / 0.0375))],
+      ['Ancho de base', (s, m) => m && m.valido ? dec(m.baseMm, 3) + ' mm' : null],
+      ['Residuo', (s, m) => m && m.valido ? dec(m.rms, 3) + ' px' : null],
+      ['Volumen', s => dec(s.volumenUl, 1) + ' µL'],
+      ['Medido − real', (s, m) => m && m.valido
+        ? [dec(Math.max(Math.abs(m.thetaIzq - s.thetaIzq),
+                        Math.abs(m.thetaDer - s.thetaDer)), 2) + '° máx',
+           Math.max(Math.abs(m.thetaIzq - s.thetaIzq),
+                    Math.abs(m.thetaDer - s.thetaDer)) > 0.5] : null, true]],
+    leyenda: 'sesil'
+  },
+  C: {
+    principal: (s, m) => [
+      ['γ medida', m && m.valido && m.gamma ? dec(m.gamma * 1000, 2) + ' mN/m' : '—'],
+      ['Factor S = ds/de', m && m.valido ? dec(m.S, 4) : '—']],
+    segundos: [
+      ['Diámetro de', (s, m) => m && m.valido ? dec(m.de, 3) + ' mm' : null],
+      ['Diámetro ds', (s, m) => m && m.valido ? dec(m.ds, 3) + ' mm' : null],
+      ['Volumen', s => dec(s.volumenUl, 2) + ' µL'],
+      ['Alto ÷ ancho', (s, m) => m && m.altoPx && m.dePx
+        ? [dec(m.altoPx / m.dePx, 2), m.altoPx / m.dePx < 1] : null],
+      ['Valor tabulado', () => '72,80 mN/m'],
+      ['Error de γ', (s, m) => m && m.valido && m.gamma
+        ? [dec(m.gamma * 1000 - GAMMA * 1000, 2) + ' mN/m',
+           Math.abs(m.gamma - GAMMA) * 1000 > 1] : null, true]],
+    leyenda: 'pendiente'
+  }
 };
 
-function montarRejilla(clave) {
-  const cont = $('curRejilla');
-  cont.innerHTML = '';
-  for (const [etq] of PANELES[clave]) {
-    const d = document.createElement('div');
-    d.className = 'dato';
-    /* text-transform no sabe de notación: convertía la γ en Γ, que es otra
-     * cosa. Las letras griegas se marcan para que se queden como están. */
-    d.innerHTML = '<div class="e">' + etq.replace(/[γθαµ]/g,
-      m => '<span style="text-transform:none">' + m + '</span>') +
-      '</div><div class="v apagado">—</div>';
-    cont.appendChild(d);
-  }
+/* El color dentro del visor significa GEOMETRÍA, no estado. Si el contorno
+ * fuera ámbar se leería como «atención» y las tangentes rojas como «falla»,
+ * porque ésos son los colores de estado del resto de la interfaz. Dos tonos
+ * que no se usan para nada más, tres formas de trazo, y la leyenda debajo. */
+const LEYENDAS = {
+  sesil: [['var(--geo-medido)', 'solid', 'contorno y tangentes'],
+          ['var(--geo-ref)', 'dashed', 'línea base']],
+  pendiente: [['var(--geo-medido)', 'solid', 'de'],
+              ['var(--geo-ref)', 'solid', 'ds'],
+              ['var(--tinta-tenue)', 'dashed', 'ápice']]
+};
+
+function montarCurso() {
+  const e = app.ensayo, P = PANELES[e.clave];
+  montarVisor(e.clave);
+  app.roi = null;
+  const pr = P.principal({ volumenUl: 0, inclinacionDeg: 0 }, null);
+  $('principal').innerHTML = pr.map(([r]) =>
+    `<div class="tarjeta"><div class="rotulo">${griego(r)}</div>` +
+    `<div class="cifra${pr.length > 1 ? ' doble' : ''}">—</div></div>`).join('');
+  /* Lo que solo existe en el simulador va marcado: en el equipo armado no
+   * hay un valor «real» con el que comparar, y quien vea esta pantalla en la
+   * tesis tiene que saber cuál de los dos está mirando. */
+  $('secundarios').innerHTML = P.segundos.map(([r, , sim]) =>
+    `<div><div class="rotulo">${griego(r)}` +
+    (sim ? '<span class="sim">sim</span>' : '') +
+    `</div><div class="v apagado">—</div></div>`).join('');
+  $('leyenda').innerHTML = LEYENDAS[P.leyenda].map(([c, e2, t]) =>
+    `<span><i style="border-top-color:${c};border-top-style:${e2}"></i>${t}</span>`).join('');
+  $('avance').style.width = '0%';
 }
 
-function pintarRejilla(clave, st, med) {
-  const celdas = $('curRejilla').children;
-  PANELES[clave].forEach(([, fn], i) => {
-    let r;
-    try { r = fn(st, med) || nada; } catch (e) { r = nada; }
-    const v = celdas[i].querySelector('.v');
-    v.textContent = r.t;
-    v.className = 'v ' + (r.c || '');
-  });
-}
+/* text-transform no sabe de notación y convertía la γ en Γ, que es otra
+ * cosa. Las griegas se marcan para que se queden como están. */
+const griego = t => t.replace(/[γθαµ]/g, m => `<span class="lit">${m}</span>`);
 
-/* ---------- El ensayo corriendo ------------------------------------------ */
 function arrancar() {
   const e = app.ensayo;
-  app.t = 0; app.muestras = []; app.corriendo = true; app.pausado = false;
-  app.gammaPrevio = 0;
-  $('curTitulo').textContent = 'Ensayo ' + e.clave + ' · ' + e.nombre;
-  $('curFase').textContent = '';
-  $('curAviso').textContent = ''; $('curAviso').className = 'aviso';
+  app.t = 0; app.muestras = []; app.corriendo = true; app.pausado = false; app.gammaPrevio = 0;
+  montarCurso();
   $('curPausa').textContent = 'Pausar';
-  $('visorVacio').style.display = 'none';
-  montarRejilla(e.clave);
+  avisar('');
+  barra('Ensayo ' + e.clave + ' · ' + e.nombre, OPTICAS[app.optica].nombre,
+    insignia('curso', 'En curso', ''));
   ver('vCurso');
-  clearTimeout(app.reloj);
-  tic();
+  clearTimeout(app.tic);
+  cuadro();
 }
 
-function tic() {
+function cuadro() {
   if (!app.corriendo || app.pausado) return;
-  const e = app.ensayo, opt = OPTICAS[app.optica];
-  const t0 = performance.now();
+  const e = app.ensayo, opt = OPTICAS[app.optica], t0 = performance.now();
   const st = e.estado(app.t);
+  if (!app.off) app.off = document.createElement('canvas');
+  const ctx = app.off.getContext('2d', { willReadFrequently: true });
+  const r = render(ctx, st.escena, opt);
 
-  const lienzo = $('lienzo').getContext('2d', { willReadFrequently: true });
-  const r = render(lienzo, st.escena, opt);
-
-  let med;
+  let m;
   if (e.clave === 'C') {
-    med = medirPendiente(r.im, opt.umPx, app.gammaPrevio);
-    if (med.valido && med.gamma > 0) app.gammaPrevio = med.gamma;
+    m = medirPendiente(r.im, opt.umPx, app.gammaPrevio);
+    if (m.valido && m.gamma > 0) app.gammaPrevio = m.gamma;
+    app.muestras.push({ fase: st.fase, S: m.valido ? m.S : 0, de: m.valido ? m.de : 0,
+                        gamma: m.valido ? m.gamma : 0 });
   } else {
-    med = medir(r.im, opt.umPx);
+    m = medir(r.im, opt.umPx);
+    if (m.valido) app.muestras.push({ fase: st.fase, theta: 0.5 * (m.thetaIzq + m.thetaDer),
+      thetaIzq: m.thetaIzq, thetaDer: m.thetaDer, alpha: st.inclinacionDeg,
+      vIzq: st.thetaIzq, vDer: st.thetaDer });
   }
 
-  dibujarEncima(med, opt, e.clave);
-  pintarRejilla(e.clave, st, med);
+  const v = ventana(m, opt, e.clave);
+  const lz = $('lienzo'), LA = app.lienzoAn, LH = app.lienzoAl;
+  if (lz.width !== LA) { lz.width = LA; lz.height = LH; }
+  const lc = lz.getContext('2d');
+  lc.imageSmoothingEnabled = true;
+  lc.imageSmoothingQuality = 'high';
+  lc.drawImage(app.off, v.x, v.y, v.an, v.al, 0, 0, LA, LH);
+  encima(m, opt, e.clave, v);
+  pintarPanel(st, m);
   app.msCuadro = Math.round(performance.now() - t0);
 
-  /* La muestra guarda lo medido y lo verdadero. Comparar las dos cosas es lo
-   * único que no se puede hacer con el equipo real, y por eso vale la pena
-   * mientras se está desarrollando. */
-  if (e.clave === 'C') {
-    app.muestras.push({ fase: st.fase, S: med.valido ? med.S : 0,
-                        de: med.valido ? med.de : 0,
-                        gamma: med.valido ? med.gamma : 0 });
-  } else if (med.valido) {
-    app.muestras.push({ fase: st.fase, theta: 0.5 * (med.thetaIzq + med.thetaDer),
-                        thetaIzq: med.thetaIzq, thetaDer: med.thetaDer,
-                        alpha: st.inclinacionDeg, vIzq: st.thetaIzq, vDer: st.thetaDer });
-  }
-
-  $('curFase').textContent = FASES[st.fase] || st.fase;
-  let aviso = '', clase = 'aviso';
-  if (st.evento === 'cede') { aviso = 'la base cedió: desde aquí es retroceso'; clase = 'aviso alerta'; }
-  else if (st.evento === 'desliza') { aviso = 'la gota deslizó · motor detenido'; clase = 'aviso alerta'; }
-  else if (med && !med.valido) { aviso = med.motivo; clase = 'aviso alarma'; }
-  else { aviso = opt.nombre + ' · ' + app.msCuadro + ' ms por cuadro' +
-                 (med.modo ? ' · barrido ' + med.modo : ''); }
-  $('curAviso').textContent = aviso;
-  $('curAviso').className = clase;
+  $('barSub').textContent = (FASES[st.fase] || st.fase) + ' · ' + OPTICAS[app.optica].nombre;
+  const aum = (opt.w / v.an);
+  $('curCuenta').innerHTML = `vista ampliada <b>${dec(aum, 1)}×</b> · ` +
+    `${dec(v.an * opt.umPx / 1000, 1)} mm de ancho`;
+  $('avance').style.width = Math.min(100, 100 * app.t / e.duracion) + '%';
+  if (st.evento === 'cede') avisar('La base cedió: desde aquí es retroceso.', 'alerta');
+  else if (st.evento === 'desliza') avisar('La gota deslizó. Motor detenido.', 'alerta');
+  else if (m && !m.valido) avisar(m.motivo, 'alarma');
+  else avisar(OPTICAS[app.optica].nombre + ' · ' + app.msCuadro + ' ms por cuadro' +
+              (m.modo ? ' · barrido ' + m.modo : ''), '');
 
   app.t += app.paso;
-  if (app.t > e.duracion) { terminar(); return; }
-  app.reloj = setTimeout(tic, 10);
+  if (app.t > e.duracion) { terminar(true); return; }
+  app.tic = setTimeout(cuadro, 10);
 }
 
 const FASES = {
@@ -362,154 +506,236 @@ const FASES = {
   inclinando: 'inclinando', desliza: 'deslizó', colgando: 'formando la gota'
 };
 
-function dibujarEncima(med, opt, clave) {
-  const cv = $('encima');
-  if (cv.width !== 992) { cv.width = 992; cv.height = 782; }
+function pintarPanel(st, m) {
+  const P = PANELES[app.ensayo.clave];
+  const pr = P.principal(st, m), cel = $('principal').children;
+  pr.forEach(([, v], i) => { if (cel[i]) cel[i].querySelector('.cifra').textContent = v; });
+  const sec = $('secundarios').children;
+  P.segundos.forEach(([, f], i) => {
+    let r;
+    try { r = f(st, m); } catch (e) { r = null; }
+    const el = sec[i].querySelector('.v');
+    if (r == null) { el.textContent = '—'; el.className = 'v apagado'; return; }
+    const [t, alerta] = Array.isArray(r) ? r : [r, false];
+    el.textContent = t;
+    el.className = 'v' + (alerta ? ' alerta' : '');
+  });
+}
+
+/* Los trazos del visor llevan halo oscuro porque caen sobre un campo blanco
+ * brillante y sobre el sustrato oscuro, a veces dentro de la misma línea. */
+function encima(m, opt, clave, v) {
+  const cv = $('encima'), LA = app.lienzoAn, LH = app.lienzoAl;
+  if (cv.width !== LA) { cv.width = LA; cv.height = LH; }
   const c = cv.getContext('2d');
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.clearRect(0, 0, 992, 782);
-  if (!med) return;
-  const kx = 992 / opt.w, ky = 782 / opt.h;
+  c.clearRect(0, 0, LA, LH);
+  if (!m) return;
+  const kx = LA / v.an, ky = LH / v.al;
+  const X = x => (x - v.x) * kx, Y = y => (y - v.y) * ky;
+  const css = getComputedStyle(document.documentElement);
+  const MED = css.getPropertyValue('--geo-medido').trim() || '#FF4FA3';
+  const REF = css.getPropertyValue('--geo-ref').trim() || '#FFB01F';
+  const HALO = css.getPropertyValue('--geo-halo').trim() || '#0A1418';
+
+  const traza = (f, color, ancho, guion) => {
+    c.setLineDash(guion || []);
+    c.lineCap = 'round';
+    c.strokeStyle = HALO; c.lineWidth = ancho + 3; c.beginPath(); f(); c.stroke();
+    c.strokeStyle = color; c.lineWidth = ancho; c.beginPath(); f(); c.stroke();
+    c.setLineDash([]);
+  };
 
   if (clave === 'C') {
-    if (!med.valido) return;
-    /* de y ds, con la línea del ápice: las tres cosas que el método mide */
-    c.strokeStyle = '#e3b341'; c.lineWidth = 2.4;
-    c.beginPath();
-    c.moveTo(med.izqEq * kx, med.yEq * ky);
-    c.lineTo((med.izqEq + med.dePx) * kx, med.yEq * ky);
-    c.stroke();
-    c.strokeStyle = '#7cc5ff';
-    c.beginPath();
-    c.moveTo(med.izqS * kx, med.yS * ky);
-    c.lineTo((med.izqS + med.dsPx) * kx, med.yS * ky);
-    c.stroke();
-    c.strokeStyle = '#79828f'; c.lineWidth = 1.6;
-    c.setLineDash([6, 5]);
-    c.beginPath();
-    c.moveTo(0, med.yApice * ky); c.lineTo(992, med.yApice * ky);
-    c.stroke();
-    c.setLineDash([]);
-    c.fillStyle = '#e3b341'; c.font = '600 20px system-ui,sans-serif';
-    c.fillText('de', (med.izqEq + med.dePx) * kx + 8, med.yEq * ky + 7);
-    c.fillStyle = '#7cc5ff';
-    c.fillText('ds', (med.izqS + med.dsPx) * kx + 8, med.yS * ky + 7);
+    if (!m.valido) return;
+    traza(() => { c.moveTo(X(m.izqEq), Y(m.yEq)); c.lineTo(X(m.izqEq + m.dePx), Y(m.yEq)); },
+      MED, 3);
+    traza(() => { c.moveTo(X(m.izqS), Y(m.yS)); c.lineTo(X(m.izqS + m.dsPx), Y(m.yS)); },
+      REF, 3);
+    traza(() => { c.moveTo(0, Y(m.yApice)); c.lineTo(LA, Y(m.yApice)); },
+      '#8FA6AD', 1.6, [7, 6]);
     return;
   }
 
-  /* línea base detectada */
-  c.strokeStyle = '#e3b341'; c.lineWidth = 2;
-  c.setLineDash([7, 6]);
-  c.beginPath();
-  c.moveTo(0, med.yBase * ky); c.lineTo(992, med.yBase * ky);
-  c.stroke();
-  c.setLineDash([]);
+  traza(() => { c.moveTo(0, Y(m.yBase)); c.lineTo(LA, Y(m.yBase)); }, REF, 2.2, [8, 6]);
 
-  /* contorno detectado */
-  if (med.pts && med.pts.length) {
-    c.fillStyle = '#7cc5ff';
-    const n = med.pts.length / 2, sal = Math.max(1, Math.floor(n / 420));
-    for (let i = 0; i < n; i += sal)
-      c.fillRect(med.pts[2 * i] * kx - 1, med.pts[2 * i + 1] * ky - 1, 2.4, 2.4);
+  if (m.pts && m.pts.length) {
+    const n = m.pts.length / 2, salto = Math.max(1, Math.floor(n / 380));
+    c.fillStyle = HALO;
+    for (let i = 0; i < n; i += salto)
+      c.fillRect(X(m.pts[2 * i]) - 2, Y(m.pts[2 * i + 1]) - 2, 4.6, 4.6);
+    c.fillStyle = MED;
+    for (let i = 0; i < n; i += salto)
+      c.fillRect(X(m.pts[2 * i]) - 1, Y(m.pts[2 * i + 1]) - 1, 2.8, 2.8);
   }
-
-  /* tangentes en los puntos de contacto */
-  if (med.valido) {
-    c.strokeStyle = '#f0776c'; c.lineWidth = 3;
-    const L = 150;
-    for (const [xc, th, s] of [[med.xIzq, med.thetaIzq, +1], [med.xDer, med.thetaDer, -1]]) {
+  if (m.valido) {
+    const L = LA * 0.16;
+    for (const [xc, th, s] of [[m.xIzq, m.thetaIzq, 1], [m.xDer, m.thetaDer, -1]]) {
       const a = th * Math.PI / 180;
-      c.beginPath();
-      c.moveTo(xc * kx, med.yBase * ky);
-      c.lineTo(xc * kx + s * L * Math.cos(a), med.yBase * ky - L * Math.sin(a));
-      c.stroke();
+      traza(() => {
+        c.moveTo(X(xc), Y(m.yBase));
+        c.lineTo(X(xc) + s * L * Math.cos(a), Y(m.yBase) - L * Math.sin(a));
+      }, MED, 3.4);
     }
   }
 }
 
-function terminar() {
-  app.corriendo = false;
-  clearTimeout(app.reloj);
-  const e = app.ensayo;
-  const res = e.resumen(app.muestras);
-  $('resTitulo').textContent = 'Ensayo ' + e.clave + ' · ' + e.nombre;
-  $('resFecha').textContent = OPTICAS[app.optica].nombre + ' · ' +
-    app.muestras.length + ' cuadros';
-  const t = $('resTabla');
-  t.innerHTML = '';
-  if (!res) {
-    const d = document.createElement('div');
-    d.className = 'n';
-    d.style.gridColumn = '1 / -1';
-    d.textContent = 'No se pudo cerrar el ensayo: ' +
-      (app.muestras.length ? 'los cuadros medidos no cubren las dos fases.'
-                           : 'ningún cuadro dio una medida defendible con esta cámara.');
-    t.appendChild(d);
+/* =========================================================== RESULTADO */
+
+/* La curva del ensayo. Tres números no dicen lo que dice la forma: el ensayo
+ * A es una meseta, una bajada y otra meseta, y ahí se ve de un vistazo si la
+ * base se ancló de verdad o si el ángulo venía derivando desde antes. */
+function curva(ms, clave) {
+  const series = [];
+  if (clave === 'C') {
+    series.push({ c: 'var(--acento-hondo)', p: ms.map((m, i) => [i, m.gamma * 1000]) });
+  } else if (clave === 'B') {
+    series.push({ c: 'var(--acento-hondo)', p: ms.map(m => [m.alpha, m.thetaDer]) });
+    series.push({ c: 'var(--info)', p: ms.map(m => [m.alpha, m.thetaIzq]) });
   } else {
-    for (const [etq, valor, real] of res) {
-      const a = document.createElement('div'); a.className = 'c'; a.textContent = etq;
-      const b = document.createElement('div'); b.className = 'm'; b.textContent = valor;
-      const cc = document.createElement('div'); cc.className = 'r';
-      cc.textContent = real ? 'real ' + real : '';
-      t.appendChild(a); t.appendChild(b); t.appendChild(cc);
-    }
+    series.push({ c: 'var(--acento-hondo)', p: ms.map((m, i) => [i, m.theta]) });
   }
-  $('resNota').textContent = res ? 'la columna de la derecha es el valor con el que se simuló' : '';
-  ver('vResultado');
+  for (const s of series) s.p = s.p.filter(([x, y]) => isFinite(x) && isFinite(y) && y !== 0);
+  if (!series.some(s => s.p.length > 2)) return '';
+
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const s of series) for (const [x, y] of s.p) {
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  const m = (y1 - y0) * 0.12 || 1;
+  y0 -= m; y1 += m;
+  const W = 520, H = 150, pad = 30;
+  const X = x => pad + (x - x0) / (x1 - x0 || 1) * (W - pad - 8);
+  const Y = y => H - 22 - (y - y0) / (y1 - y0 || 1) * (H - 34);
+  const eje = (v, t) => `<line x1="${pad}" y1="${Y(v).toFixed(1)}" x2="${W - 8}" ` +
+    `y2="${Y(v).toFixed(1)}" stroke="var(--linea)" stroke-width="1.5"/>` +
+    `<text x="${pad - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11"` +
+    ` font-family="var(--cifras)" fill="var(--tinta-tenue)">${t}</text>`;
+  const uni = clave === 'C' ? '' : '°';
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" aria-hidden="true">` +
+    eje(y0 + m, dec(y0 + m, 1) + uni) + eje(y1 - m, dec(y1 - m, 1) + uni) +
+    series.map(s => `<polyline fill="none" stroke="${s.c}" stroke-width="2.6"` +
+      ` stroke-linejoin="round" stroke-linecap="round" points="` +
+      s.p.map(([x, y]) => X(x).toFixed(1) + ',' + Y(y).toFixed(1)).join(' ') + '"/>').join('') +
+    `<text x="${W - 8}" y="${H - 4}" text-anchor="end" font-size="11"` +
+    ` font-family="var(--letra)" fill="var(--tinta-tenue)">` +
+    (clave === 'B' ? 'inclinación →' : 'captura →') + '</text></svg>';
+}
+function terminar(completo) {
+  app.corriendo = false;
+  clearTimeout(app.tic);
+  const e = app.ensayo, res = e.resumen(app.muestras);
+  const ok = completo && !!res;
+  const s = $('sello');
+  s.className = 'sello ' + (ok ? 'ok' : 'no');
+  s.innerHTML = ok ? '<span class="palomita"></span>' : '<span class="equis"></span>';
+  $('finTitulo').textContent = completo
+    ? (res ? 'Ensayo completo' : 'Ensayo sin resultado') : 'Ensayo detenido';
+  $('finSub').textContent = completo
+    ? (res ? 'Se midió sobre la imagen, sin saber con qué valores se simuló.'
+           : 'Ningún cuadro dio una medida defendible con esta cámara.')
+    : 'Se detuvo a mano. Los datos hasta ese momento quedan aparte.';
+  $('resumen').innerHTML = (res || []).slice(0, 3).map(([r, v, real]) =>
+    `<div><b>${v}</b><span>${griego(r)}</span>` +
+    (real ? `<em>real ${real}<span class="sim">sim</span></em>` : '') + '</div>').join('');
+  $('grafica').innerHTML = curva(app.muestras, e.clave);
+  barra('Ensayo ' + e.clave + ' · ' + e.nombre, app.muestras.length + ' cuadros medidos',
+    ok ? insignia('ok', 'Completo', 'ok') : insignia('falla', 'Detenido', 'no'));
+  ver('vFin');
 }
 
-/* ---------- Capa de ayuda ------------------------------------------------ */
-let ayEnsayo = null, ayIndice = 0, ayGeneral = false;
-
-function abrirAyuda(e, i) {
-  ayEnsayo = e; ayIndice = i; ayGeneral = false;
+/* ================================================================ AYUDA */
+function abrirAyuda(claves, i) {
+  app.ayClaves = claves;
+  app.ayIdx = Math.max(0, Math.min(claves.length - 1, i));
   pintarAyuda();
-  $('capaAyuda').classList.add('on');
-}
-function abrirAyudaGeneral() {
-  ayGeneral = true;
-  $('ayTitulo').textContent = 'Cómo se lee esta pantalla';
-  $('ayDetalle').textContent = 'Lo que tiene contenedor relleno se toca. Lo que no lo tiene es un dato.';
-  $('ayDibujo').innerHTML = ilustracion('general');
-  $('ayCuenta').textContent = '';
-  $('ayAnterior').disabled = true; $('aySiguiente').disabled = true;
-  $('capaAyuda').classList.add('on');
+  $('ayuda').classList.add('on');
 }
 function pintarAyuda() {
-  const p = ayEnsayo.pasos[ayIndice];
-  $('ayTitulo').textContent = p.titulo;
-  $('ayDetalle').textContent = p.detalle;
-  $('ayDibujo').innerHTML = ilustracion(p.grafico);
-  $('ayCuenta').textContent = 'paso ' + (ayIndice + 1) + ' de ' + ayEnsayo.pasos.length +
-    '  ·  ' + (p.quien === 'operador' ? 'lo hace usted' : 'lo hace el equipo');
-  $('ayAnterior').disabled = ayIndice === 0;
-  $('aySiguiente').disabled = ayIndice === ayEnsayo.pasos.length - 1;
-}
-function moverAyuda(d) {
-  if (ayGeneral) return;
-  ayIndice = Math.max(0, Math.min(ayEnsayo.pasos.length - 1, ayIndice + d));
-  pintarAyuda();
+  const e = app.ensayo, cl = app.ayClaves[app.ayIdx], il = ilustracion(cl);
+  const paso = e ? e.pasos[app.ayIdx] : null;
+  $('ayTitulo').textContent = paso ? paso.titulo : 'Cómo se lee esta pantalla';
+  $('ayDib').innerHTML = il.svg;
+  $('ayTexto').innerHTML = il.lineas.map(l => `<p>${l}</p>`).join('');
+  $('ayCuenta').innerHTML = app.ayClaves.length > 1
+    ? `paso ${app.ayIdx + 1} de ${app.ayClaves.length}` +
+      (paso ? '  ·  ' + (paso.quien === 'operador' ? 'lo haces tú' : 'lo hace el equipo') : '')
+    : '';
+  $('ayAnterior').disabled = app.ayIdx === 0;
+  $('aySiguiente').disabled = app.ayIdx >= app.ayClaves.length - 1;
 }
 
-/* ---------- Tabla de precisión de la página ------------------------------ */
+/* ============================================================ acciones */
+const ACCIONES = {
+  elegir: b => montarPrep(b.dataset.k),
+  confirmar: b => confirmar(+b.dataset.i),
+  ayudaPaso: b => abrirAyuda(app.ensayo.pasos.map(p => p.grafico), +b.dataset.i),
+  prepVolver: () => { app.ensayo = null; montarInicio(); },
+  prepIniciar: () => arrancar(),
+  curPausa: b => {
+    app.pausado = !app.pausado;
+    b.textContent = app.pausado ? 'Seguir' : 'Pausar';
+    if (!app.pausado) cuadro();
+  },
+  curParar: () => terminar(false),
+  finRepetir: () => arrancar(),
+  finInicio: () => { app.ensayo = null; montarInicio(); },
+  ayCerrar: () => $('ayuda').classList.remove('on'),
+  ayAnterior: () => { app.ayIdx = Math.max(0, app.ayIdx - 1); pintarAyuda(); },
+  aySiguiente: () => { app.ayIdx = Math.min(app.ayClaves.length - 1, app.ayIdx + 1); pintarAyuda(); },
+  /* La ayuda de la barra abre en el paso que corresponde a lo que está
+   * pasando, no siempre en el primero: antes todos los interrogantes
+   * llevaban al mismo sitio y por eso parecía que no servían de nada. */
+  barAyuda: () => {
+    if (!app.ensayo) return abrirAyuda(['general'], 0);
+    const cl = app.ensayo.pasos.map(p => p.grafico);
+    if (!app.corriendo) {
+      const i = app.ensayo.pasos.findIndex((p, j) => p.quien === 'operador' && !app.confirmados[j]);
+      return abrirAyuda(cl, i < 0 ? 0 : i);
+    }
+    const f = app.ensayo.estado(app.t).fase;
+    const mapa = { avance: 'avance', anclada: 'anclaje', retroceso: 'retroceso',
+      inclinando: 'inclinar', desliza: 'desliza', colgando: 'colgar' };
+    const g = mapa[f];
+    const i = cl.indexOf(g);
+    return abrirAyuda(cl, i < 0 ? 0 : i);
+  },
+  optica: b => {
+    app.optica = b.dataset.op;
+    $('opUsb').className = 'btn' + (app.optica === 'usb' ? '' : ' secundario');
+    $('opHq').className = 'btn' + (app.optica === 'hq' ? '' : ' secundario');
+    notaOptica(); medirPrecision();
+    if (app.corriendo) arrancar(); else if (!app.ensayo) montarInicio();
+  },
+  velocidad: b => {
+    app.paso = +b.dataset.v;
+    $('vel1').className = 'btn' + (app.paso === 1 ? '' : ' secundario');
+    $('vel3').className = 'btn' + (app.paso === 3 ? '' : ' secundario');
+  },
+  soytab: () => {
+    disposit = PERFILES[0]; mmpx = mmpxDe(disposit); $('disp').value = disposit.id;
+    guardar(); pintarAuto(); aplicarEscala();
+  }
+};
+
+/* =================================================== tabla de precisión */
 const CASOS = [[10, 12], [5, 20], [10, 30], [10, 45], [5, 60], [5, 70],
                [5, 90], [5, 100], [5, 110], [3, 115]];
 
 function medirPrecision() {
   const t = $('tablaPrecision');
-  t.innerHTML = '<tr><th>θ real</th><th>Volumen</th><th>Alto</th>' +
-                '<th>Medido</th><th>Error</th><th>Residuo</th></tr>';
-  const cv = document.createElement('canvas');
-  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  t.innerHTML = '<tr><th>θ real</th><th>Volumen</th><th>Alto</th><th>Medido</th>' +
+    '<th>Error</th><th>Residuo</th></tr>';
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const opt = OPTICAS[app.optica];
   let i = 0, peor = 0, n = 0;
   const paso = () => {
     if (i >= CASOS.length) {
       $('notaPrecision').innerHTML = n
-        ? 'Con la <b>' + opt.nombre + '</b>, ' + n + ' de ' + CASOS.length +
-          ' casos miden, y el peor error es <b>' + dec(peor, 2) + '°</b>. ' +
-          'Lo que manda no es la cámara sino cuántos píxeles de alto tiene la gota: ' +
-          'por debajo de 45 px la medición se rechaza en vez de dar un número que no se sostiene.'
+        ? `Con la <b>${opt.nombre}</b>, ${n} de ${CASOS.length} casos miden, y el peor ` +
+          `error es <b>${dec(peor, 2)}°</b>. Lo que manda no es la cámara sino cuántos ` +
+          `píxeles de alto tiene la gota: por debajo de 45 px la medición se rechaza en ` +
+          `vez de dar un número que no se sostiene.`
         : 'Ningún caso midió con esta cámara.';
       return;
     }
@@ -518,22 +744,20 @@ function medirPrecision() {
       baseRel: 0.78, agujaR: 0.359, agujaDentro: false, agujaVisible: false,
       sustrato: true, desplazamientoMm: 0 }, opt);
     const m = medir(r.im, opt.umPx);
-    const fila = document.createElement('tr');
+    const f = document.createElement('tr');
     if (m.valido) {
       const err = m.thetaMedio - th;
       peor = Math.max(peor, Math.abs(err)); n++;
-      fila.innerHTML = '<td class="n">' + th + '°</td><td class="n">' + v + ' µL</td>' +
-        '<td class="n">' + m.altoPx.toFixed(0) + ' px</td>' +
-        '<td class="n">' + dec(m.thetaMedio, 2) + '°</td>' +
-        '<td class="n ' + (Math.abs(err) <= 0.5 ? 'bien' : 'mal') + '">' +
-        (err >= 0 ? '+' : '') + dec(err, 2) + '°</td>' +
-        '<td class="n">' + dec(m.rms, 3) + ' px</td>';
+      f.innerHTML = `<td class="n">${th}°</td><td class="n">${v} µL</td>` +
+        `<td class="n">${m.altoPx.toFixed(0)} px</td><td class="n">${dec(m.thetaMedio, 2)}°</td>` +
+        `<td class="n ${Math.abs(err) <= 0.5 ? 'bien' : 'mal'}">${err >= 0 ? '+' : ''}` +
+        `${dec(err, 2)}°</td><td class="n">${dec(m.rms, 3)} px</td>`;
     } else {
-      fila.innerHTML = '<td class="n">' + th + '°</td><td class="n">' + v + ' µL</td>' +
-        '<td class="n">' + (m.altoPx ? m.altoPx.toFixed(0) + ' px' : '—') + '</td>' +
-        '<td colspan="3" style="color:var(--alerta)">rechazado · ' + m.motivo + '</td>';
+      f.innerHTML = `<td class="n">${th}°</td><td class="n">${v} µL</td>` +
+        `<td class="n">${m.altoPx ? m.altoPx.toFixed(0) + ' px' : '—'}</td>` +
+        `<td colspan="3" style="color:var(--pendiente-hondo)">rechazado · ${m.motivo}</td>`;
     }
-    t.appendChild(fila);
+    t.appendChild(f);
     setTimeout(paso, 5);
   };
   $('notaPrecision').textContent = 'midiendo…';
@@ -541,38 +765,34 @@ function medirPrecision() {
 }
 
 function notaOptica() {
-  const o = OPTICAS[app.optica];
   $('notaOptica').innerHTML = app.optica === 'hq'
     ? 'La <b>HQ</b> da 203 píxeles por milímetro, así que la gota ocupa el triple de ' +
       'píxeles de alto. Cada cuadro cuesta más de dibujar y de medir, así que la ' +
       'animación va más lenta: eso es cosa de la tablet, no del instrumento.'
-    : 'El <b>microscopio USB</b> da 64 píxeles por milímetro. Va rápido, y se ve ' +
-      'en qué casos la gota queda demasiado chica y la medición se rechaza. Es la ' +
-      'razón de ser de la cámara buena.';
+    : 'El <b>microscopio USB</b> da 64 píxeles por milímetro. Va rápido, y se ve en qué ' +
+      'casos la gota queda demasiado chica y la medición se rechaza. Ésa es la razón de ' +
+      'ser de la cámara buena.';
 }
 
-/* ---------- Arranque ----------------------------------------------------- */
+/* ============================================================= arranque */
 function iniciar() {
   const sel = $('disp');
   for (const p of PERFILES) {
     const o = document.createElement('option');
     o.value = p.id; o.textContent = p.n; sel.appendChild(o);
   }
-
-  let guardado = null;
-  try { guardado = localStorage.getItem('gonio_mmpx'); } catch (e) {}
+  let g = null;
+  try { g = localStorage.getItem('gonio_mmpx'); } catch (e) {}
   disposit = detectar();
-  if (guardado && parseFloat(guardado) > 0) {
-    mmpx = parseFloat(guardado);
+  if (g && parseFloat(g) > 0) {
+    mmpx = parseFloat(g);
     try {
       const id = localStorage.getItem('gonio_disp');
       disposit = PERFILES.find(p => p.id === id) || disposit;
     } catch (e) {}
-  } else if (disposit) {
-    mmpx = mmpxDe(disposit);
-  } else {
-    mmpx = estimaNavegador();
-  }
+  } else if (disposit) mmpx = mmpxDe(disposit);
+  else mmpx = estimaNavegador();
+
   sel.value = disposit ? disposit.id : 'gen';
   pintarAuto();
   if (!disposit) $('manual').open = true;
@@ -589,44 +809,28 @@ function iniciar() {
   });
   addEventListener('resize', aplicarEscala);
 
-  for (const [id, k] of [['opUsb', 'usb'], ['opHq', 'hq']]) {
-    $(id).addEventListener('click', () => {
-      app.optica = k;
-      $('opUsb').setAttribute('aria-pressed', String(k === 'usb'));
-      $('opHq').setAttribute('aria-pressed', String(k === 'hq'));
-      notaOptica(); montarInicio(); medirPrecision();
-      if (app.corriendo) { app.pausado = false; arrancar(); }
-    });
+  for (const [id, a, d] of [['opUsb', 'optica', { op: 'usb' }], ['opHq', 'optica', { op: 'hq' }],
+      ['vel1', 'velocidad', { v: 1 }], ['vel3', 'velocidad', { v: 3 }],
+      ['prepVolver', 'prepVolver', {}], ['prepIniciar', 'prepIniciar', {}],
+      ['curPausa', 'curPausa', {}], ['curParar', 'curParar', {}],
+      ['finRepetir', 'finRepetir', {}], ['finInicio', 'finInicio', {}],
+      ['ayCerrar', 'ayCerrar', {}], ['ayAnterior', 'ayAnterior', {}],
+      ['aySiguiente', 'aySiguiente', {}], ['barAyuda', 'barAyuda', {}]]) {
+    const el = $(id);
+    if (!el) continue;
+    el.dataset.accion = a;
+    for (const k in d) el.dataset[k] = d[k];
   }
-  for (const [id, v] of [['vel1', 1], ['vel3', 3]]) {
-    $(id).addEventListener('click', () => {
-      app.paso = v;
-      $('vel1').setAttribute('aria-pressed', String(v === 1));
-      $('vel3').setAttribute('aria-pressed', String(v === 3));
-    });
-  }
+  /* el botón de «soy una Tab S11» se crea después, así que se marca al vuelo */
+  new MutationObserver(() => {
+    const b = $('soytab');
+    if (b && !b.dataset.accion) b.dataset.accion = 'soytab';
+  }).observe($('auto'), { childList: true, subtree: true });
 
-  $('prepVolver').addEventListener('click', () => ver('vInicio'));
-  $('prepIniciar').addEventListener('click', arrancar);
-  $('curPausa').addEventListener('click', () => {
-    app.pausado = !app.pausado;
-    $('curPausa').textContent = app.pausado ? 'Seguir' : 'Pausar';
-    if (!app.pausado) tic();
-  });
-  $('curAbortar').addEventListener('click', () => {
-    app.corriendo = false; clearTimeout(app.reloj); ver('vInicio');
-  });
-  $('curAyuda').addEventListener('click', () => abrirAyuda(app.ensayo, 0));
-  $('resInicio').addEventListener('click', () => ver('vInicio'));
-  $('resRepetir').addEventListener('click', arrancar);
-  $('ayCerrar').addEventListener('click', () => $('capaAyuda').classList.remove('on'));
-  $('ayAnterior').addEventListener('click', () => moverAyuda(-1));
-  $('aySiguiente').addEventListener('click', () => moverAyuda(1));
-  for (const b of document.querySelectorAll('[data-ayuda="general"]'))
-    b.addEventListener('click', abrirAyudaGeneral);
-
+  montarPulsacion();
   aplicarEscala();
   notaOptica();
+  $('vel1').className = 'btn';
   montarInicio();
   medirPrecision();
 }

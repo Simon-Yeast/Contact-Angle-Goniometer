@@ -18,7 +18,7 @@ pendiente). Trabajo de investigación, Universidad EIA.
 | Compuerta de estabilidad por IMU | ✅ inmune al sesgo del giroscopio (D-013) |
 | Pipeline de visión (borde subpíxel, línea base, ajuste, θ) | ⏳ siguiente · **leer D-016 antes de empezar** |
 | Secuencias de los ensayos A, B y C | ⏳ |
-| Interfaz táctil (PySide6, 1024×600) | ⏳ |
+| Interfaz táctil (PySide6, 1024×600) | 🔨 primera pantalla: ensayo B contra el simulador |
 | Verificación en hardware real | ⏳ falta el equipo armado |
 
 ## Documentación
@@ -32,6 +32,9 @@ pendiente). Trabajo de investigación, Universidad EIA.
   de ENA. **Es la referencia para cablear.**
 - [`docs/auditoria.md`](docs/auditoria.md): auditoría del código y de los
   documentos, con lo verificado y lo que falta.
+- [`docs/pendientes.md`](docs/pendientes.md): lo que **no se puede
+  resolver escribiendo código** — mediciones, decisiones de compra y
+  datos del asesor.
 
 ## Estructura
 
@@ -79,6 +82,27 @@ with Goniometro.simulado() as g:
     print(g.rotacion.angulo_modelo_deg)     # 2.625
     g.rotacion.regresar_a_cero()            # con rampa
 ```
+
+## Interfaz sin hardware ni escritorio
+
+La primera pantalla (`goniometro.ui.ensayo_b`) corre contra
+`Goniometro.simulado()`, así que no necesita nada conectado:
+
+```bash
+pip install -e ".[dev,ui]"
+python -m goniometro.ui.ensayo_b          # ventana normal
+```
+
+En una máquina sin escritorio —un Codespace, un servidor— se captura a
+PNG sin servidor X:
+
+```bash
+QT_QPA_PLATFORM=offscreen python tools/captura.py salida.png 40
+```
+
+El segundo argumento son los incrementos de medición que avanza el
+ensayo simulado antes de capturar. Sirve para revisar la interfaz desde
+cualquier dispositivo sin gastar batería en el PC.
 
 ## Raspberry Pi 5
 

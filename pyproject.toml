@@ -18,6 +18,9 @@ dependencies = [
 dev = ["pytest>=8"]
 # Solo en el Raspberry Pi 5. lgpio y picamera2 se instalan con apt (ver README).
 pi = ["smbus2>=0.4"]
+# Interfaz. Se puede correr sin hardware: QT_QPA_PLATFORM=offscreen para
+# capturar a PNG en una máquina sin escritorio (ver tools/captura.py).
+ui = ["PySide6-Essentials>=6.6"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

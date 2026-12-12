@@ -1,5 +1,20 @@
 """Ayuda ilustrada: el paso a paso que se abre con el botón «?».
 
+╔══════════════════════════════════════════════════════════════════════╗
+║  APARIENCIA SUPERADA — diciembre de 2026                             ║
+║                                                                      ║
+║  Este módulo tiene el diseño ANTERIOR al rediseño: gris sobre gris,  ║
+║  sin distinción clara entre lo accionable y lo informativo.          ║
+║                                                                      ║
+║  El diseño vigente está en  web/  y la tabla de qué sobrevive al     ║
+║  porte a Qt, en  web/README.md.                                      ║
+║                                                                      ║
+║  Lo que NO está superado es la integración con el hardware simulado  ║
+║  y la estructura de pantallas: eso sigue siendo la referencia para   ║
+║  portar. Lo superado es cómo se ve.                                  ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+
 La idea es la de los paneles de las impresoras: pantalla pequeña, controles
 contados, y un paso a paso con dibujos de lo que hay que hacer. Pero con una
 diferencia que importa: **la ayuda no se impone**. Quien ya conoce el

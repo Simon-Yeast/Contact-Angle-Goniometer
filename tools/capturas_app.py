@@ -1,5 +1,20 @@
 """Captura todas las pantallas de la interfaz a PNG, sin escritorio.
 
+╔══════════════════════════════════════════════════════════════════════╗
+║  APARIENCIA SUPERADA — diciembre de 2026                             ║
+║                                                                      ║
+║  Este módulo tiene el diseño ANTERIOR al rediseño: gris sobre gris,  ║
+║  sin distinción clara entre lo accionable y lo informativo.          ║
+║                                                                      ║
+║  El diseño vigente está en  web/  y la tabla de qué sobrevive al     ║
+║  porte a Qt, en  web/README.md.                                      ║
+║                                                                      ║
+║  Lo que NO está superado es la integración con el hardware simulado  ║
+║  y la estructura de pantallas: eso sigue siendo la referencia para   ║
+║  portar. Lo superado es cómo se ve.                                  ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+
     QT_QPA_PLATFORM=offscreen python tools/capturas_app.py <carpeta>
 """
 from __future__ import annotations

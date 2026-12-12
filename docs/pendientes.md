@@ -1,13 +1,14 @@
 # Pendientes bloqueados
 
-Cosas que **no se pueden resolver escribiendo código**: necesitan una
-medición con el equipo, una decisión de compra o un dato del asesor.
-Están aquí para que no se pierdan y para que se vea qué desbloquea cada
-una.
+Lo que queda abierto, con lo que desbloquea cada cosa. Son de dos clases:
 
-Lo que sí es trabajo de código está en [`auditoria.md`](auditoria.md)
-sección 6, y las decisiones ya tomadas en
-[`decisiones.md`](decisiones.md).
+- **P-01 a P-04** no se pueden resolver escribiendo código: necesitan una
+  medición con el equipo, conseguir una pieza o un dato del asesor.
+- **P-05 y P-06** sí son trabajo de código, pero no bloquean nada y
+  conviene tenerlos a la vista para no tocar esas partes sin recordarlos.
+
+Las decisiones ya tomadas están en [`decisiones.md`](decisiones.md), y la
+auditoría del código en [`auditoria.md`](auditoria.md).
 
 ---
 
@@ -54,40 +55,48 @@ Es un factor 3.
 
 ---
 
-## P-02 · Decidir si entra iluminación lateral 🟠
+## P-02 · Conseguir la iluminación lateral por fuera de la orden 🟠
 
-**Qué hacer:** decidir si se agrega una tira LED pequeña como luz
-lateral, y pedirla **antes de cerrar la orden a i+D**.
+**Cambió el 12 de diciembre.** Ya no hay ventana para una orden nueva por
+parte de la universidad, así que **esto deja de ser una decisión de compra
+institucional**: la tira LED hay que conseguirla aparte. Deja de bloquear
+nada del cronograma de la orden y pasa a ser un pendiente de montaje.
 
-**Por qué está bloqueado:** es una decisión de compra, y la orden todavía
-no se ha cerrado.
+**Qué hace falta:** una tira o barra LED pequeña, difusa, para iluminar la
+gota desde el lado.
 
-**Por qué importa.** §10.4 lista tres métodos para colocar la línea base
-y llama al primero **"el más robusto"**:
+**Por qué vale la pena conseguirla.** §10.4 lista tres métodos para colocar
+la línea base y llama al primero **"el más robusto"**:
 
 1. **Reflejo especular** — con luz lateral tenue la gota se refleja en el
    vidrio; cuando gota y reflejo son simétricos, el eje óptico está en el
-   plano de la superficie. **Necesita luz lateral, que no está en la
-   lista de compras.**
+   plano de la superficie. **Necesita luz lateral.**
 2. Calibración persistente — la placa va siempre en la misma ranura
    mecanizada, así que la línea base casi no cambia.
 3. Ajuste manual táctil — dos puntos arrastrables sobre el video.
 
-Sin luz lateral quedan solo el 2 y el 3, que son los dos que la
-literatura considera menos robustos, y el apartado abre diciendo que **la
-colocación automática falla con frecuencia**. La línea base es la fuente
-de error dominante del presupuesto: con ±2 px de error, entre 0,14° y
-0,42° de error angular según la gota (§4.2).
+Sin luz lateral quedan el 2 y el 3, que la literatura considera menos
+robustos, y el apartado abre diciendo que **la colocación automática falla
+con frecuencia**. La línea base es la fuente de error dominante: con ±2 px
+de error, entre 0,14° y 0,42° de error angular según la gota (§4.2).
 
-**Lo que lo hace fácil:** el canal de atenuación **ya está pagado**.
+**Lo que ya está resuelto y no hay que volver a comprar:**
 
-- 4× MOSFET STP36NF06L comprados, para una sola barra LED.
+- 4× MOSFET STP36NF06L, para atenuar una barra LED por PWM.
 - GPIO13 libre, con **PWM1 por hardware** (§14).
-- Queda dentro del presupuesto: la orden va al 45%.
 
-**Lo único a definir:** qué tira LED, y si va fija o movible (las
-instrucciones del proyecto la contemplaban como *"optional movable side
-lighting if beneficial"*).
+O sea, falta **solo la tira**. El canal de atenuación está pagado y cableado
+en el diseño.
+
+**Qué sirve.** Cualquier tira LED de 12 V o 5 V de densidad alta, blanca,
+cortada a unos 3–4 cm y con un difusor por delante (basta acrílico opal o
+papel vegetal). Lo que importa es que sea **difusa y tenue**: una fuente
+puntual da un reflejo con brillos que confunde la detección en vez de
+ayudarla. Si es de 12 V se cuelga del mismo riel de la fuente; si es de 5 V,
+del buck, y en los dos casos el MOSFET va igual.
+
+**Mientras no esté:** el método 2 funciona y es el que usa el código hoy. La
+luz lateral es una mejora de robustez, no un requisito para medir.
 
 ---
 
@@ -147,3 +156,30 @@ el error está dentro del presupuesto. Pega sólo si en algún momento se decide
 medir en serio con el microscopio USB, y en el ensayo B, que es el único que
 produce gotas asimétricas.
 
+---
+
+## P-06 · La física está implementada dos veces 🟡
+
+**Qué pasa:** el motor de Young–Laplace, la cámara sintética, la medición y
+las tres secuencias existen en **Python** (`src/goniometro/`, lo que corre en
+la Raspberry) y en **JavaScript** (`web/`, para que la interfaz funcione en
+una tablet sin red). Son dos implementaciones de lo mismo.
+
+**Por qué están las dos.** El puerto a JavaScript no fue un capricho: es lo
+que permite ver y tocar la interfaz sin PC y sin conexión. Y de rebote
+encontró dos defectos reales del Python, D-017 entre ellos, porque
+reimplementar algo obliga a entenderlo.
+
+**Lo que cuesta:** el sentido de la inclinación del ensayo B estaba al revés
+y **hubo que corregirlo dos veces, por separado**. La próxima vez puede
+corregirse en una sola y quedar la otra mal sin que nadie se entere.
+
+**Qué haría falta:** una prueba que corra el JavaScript en un Chromium sin
+ventana y **compare sus números contra los de la suite de Python**, no contra
+valores escritos a mano. `web/verificar.py` ya corre el JavaScript e imprime
+los resultados, pero la comparación hoy es a ojo.
+
+**Cuánto corre:** no bloquea nada. Pero conviene antes de tocar la física
+otra vez.
+
+---

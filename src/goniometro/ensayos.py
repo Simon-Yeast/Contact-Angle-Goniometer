@@ -136,7 +136,7 @@ class EnsayoB(Ensayo):
     clave = "B"
     nombre = "Ángulo de deslizamiento"
     pregunta = "¿Se escurre el líquido de esta superficie?"
-    resultado = "ángulo α al que la gota desliza"
+    resultado = "ángulo de deslizamiento (α) al que la gota se escurre"
     duracion = 110
 
     VOLUMEN = 10.0
@@ -161,10 +161,15 @@ class EnsayoB(Ensayo):
         alpha = min(t * self.INCREMENTO, self.ALPHA_DESLIZA + 3 * self.INCREMENTO)
         desliza = alpha >= self.ALPHA_DESLIZA
         k = alpha / self.ALPHA_DESLIZA
-        ti = self.THETA_0 - 14.0 * k
-        td = self.THETA_0 + 16.0 * k
+        # La platina se inclina hacia la IZQUIERDA, así que la gota baja
+        # hacia la izquierda: el lado izquierdo es el de aguas abajo y es el
+        # que AVANZA, con el ángulo grande; el derecho es el de aguas arriba
+        # y RETROCEDE. Estaba al revés, y con él el sentido del
+        # desplazamiento: la gota simulada subía la cuesta.
+        ti = self.THETA_0 + 16.0 * k       # cuesta abajo: ángulo de avance
+        td = self.THETA_0 - 14.0 * k       # cuesta arriba: de retroceso
         # el desplazamiento se acota: más allá la gota se sale del campo
-        desp = 0.0 if not desliza else min((alpha - self.ALPHA_DESLIZA) * 1.4, 0.6)
+        desp = 0.0 if not desliza else -min((alpha - self.ALPHA_DESLIZA) * 1.4, 0.6)
         esc = Escena(tipo="sesil", volumen_ul=self.VOLUMEN, theta_izq=ti,
                      theta_der=td, aguja_dentro=False, aguja_visible=False,
                      base_rel=0.80, desplazamiento_mm=desp)
@@ -175,9 +180,14 @@ class EnsayoB(Ensayo):
     def resumen(self, muestras):
         for m in muestras:
             if m["fase"] == "desliza":
-                return {"Ángulo de deslizamiento": f"{m['alpha']:.2f}°",
-                        "Volumen": f"{self.VOLUMEN:.1f} µL",
-                        "θ al deslizar": f"{m['theta_izq']:.1f}° / {m['theta_der']:.1f}°",
+                # Nombres de la literatura: al inclinar, el lado de aguas
+                # abajo avanza y el de aguas arriba retrocede. En el ensayo A
+                # sí son izquierda y derecha, porque la gota es simétrica y
+                # su diferencia es la comprobación de alineación.
+                return {"Ángulo de deslizamiento (α)": f"{m['alpha']:.2f}°",
+                        "Volumen de la gota": f"{self.VOLUMEN:.1f} µL",
+                        "Ángulo de avance (θ_A)": f"{m['theta_izq']:.2f}°",
+                        "Ángulo de retroceso (θ_R)": f"{m['theta_der']:.2f}°",
                         "N cuadros": str(len(muestras))}
         return {}
 

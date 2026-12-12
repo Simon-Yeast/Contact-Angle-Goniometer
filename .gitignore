@@ -15,6 +15,7 @@ datos/
 resultados/
 *.so
 
-# se generan con web/construir.py
+# se generan con web/construir.py — no editar a mano
+web/tokens.css
 web/goniometro.html
 web/artefacto.html

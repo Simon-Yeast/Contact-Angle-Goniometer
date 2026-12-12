@@ -1,5 +1,20 @@
 """Reglas visuales de la interfaz. Un solo lugar para todas.
 
+╔══════════════════════════════════════════════════════════════════════╗
+║  APARIENCIA SUPERADA — diciembre de 2026                             ║
+║                                                                      ║
+║  Este módulo tiene el diseño ANTERIOR al rediseño: gris sobre gris,  ║
+║  sin distinción clara entre lo accionable y lo informativo.          ║
+║                                                                      ║
+║  El diseño vigente está en  web/  y la tabla de qué sobrevive al     ║
+║  porte a Qt, en  web/README.md.                                      ║
+║                                                                      ║
+║  Lo que NO está superado es la integración con el hardware simulado  ║
+║  y la estructura de pantallas: eso sigue siendo la referencia para   ║
+║  portar. Lo superado es cómo se ve.                                  ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+
 Dos fuentes, y las dos tiran en direcciones distintas:
 
 **ISA-101 / High-Performance HMI** (ANSI/ISA-101.01, filosofía del consorcio

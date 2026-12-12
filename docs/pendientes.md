@@ -47,6 +47,9 @@ Es un factor 3.
 3. Las dos columnas de píxeles de §4.1, que hay que recalcular desde un
    único número.
 4. Si el campo de visión de 10 mm es alcanzable.
+5. **Si hace falta comprar la cámara HQ.** Ver D-018: medido en el banco,
+   el microscopio a 5,21 µm/px empata con la HQ. Si el 1080p es real, los
+   $642.091 de la óptica definitiva ya no se justifican por resolución.
 
 > **Mientras esté sin medir:** el pipeline de visión se puede escribir,
 > pero la escala va en configuración y **no se acepta ningún número

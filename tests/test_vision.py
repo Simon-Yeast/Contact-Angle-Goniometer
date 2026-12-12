@@ -7,7 +7,8 @@ mientras la cámara definitiva no exista.
 import pytest
 
 from goniometro.vision.medicion import detectar_linea_base, medir
-from goniometro.vision.sintetica import (CAMARA_HQ, MICROSCOPIO_USB, Escena,
+from goniometro.vision.sintetica import (CAMARA_HQ, MICROSCOPIO_USB,
+                                         MICROSCOPIO_USB_BAJO, Escena,
                                          linea_base_px, render)
 
 CASOS = [(10, 12), (5, 20), (10, 30), (10, 45), (5, 70), (5, 90), (5, 110), (3, 115)]
@@ -60,22 +61,33 @@ def test_el_ajuste_al_perfil_completo_tiene_sesgo_de_gravedad():
 def test_lo_que_manda_es_la_altura_en_pixeles():
     """Lo que limita no es qué cámara sea, sino cuántos píxeles mide la gota.
 
-    Sobre vidrio a 12° el microscopio USB deja 24 px de alto y se equivoca
-    +10°; sobre PTFE deja 96 px y acierta. La cámara HQ da 76 px en el mismo
-    caso de vidrio y acierta. Por eso el rechazo va por altura en píxeles y
-    no por modelo de cámara.
+    El caso difícil es una gota de 10 µL sobre vidrio a 12°: 0,37 mm de alto.
+    Con el MISMO microscopio, a 15,62 µm/px son 24 px y la medición se rechaza;
+    a 5,21 µm/px son 72 px y acierta a menos de 0,5°. Y a 15,62 µm/px la misma
+    gota sobre PTFE, que es cuatro veces más alta, sí mide.
+
+    Por eso el rechazo va por altura en píxeles y no por modelo de cámara, y
+    por eso medir la escala real (P-01) es lo que decide el presupuesto de
+    error: es el mismo aparato en los dos casos.
     """
     vidrio = Escena(tipo="sesil", volumen_ul=10, theta_izq=12, theta_der=12)
     ptfe = Escena(tipo="sesil", volumen_ul=5, theta_izq=110, theta_der=110)
 
-    usb_vidrio = medir(render(vidrio, MICROSCOPIO_USB), MICROSCOPIO_USB.um_por_px)
-    assert not usb_vidrio.valido and "px de alto" in usb_vidrio.motivo
+    bajo = medir(render(vidrio, MICROSCOPIO_USB_BAJO), MICROSCOPIO_USB_BAJO.um_por_px)
+    assert not bajo.valido and "px de alto" in bajo.motivo
 
-    usb_ptfe = medir(render(ptfe, MICROSCOPIO_USB), MICROSCOPIO_USB.um_por_px)
-    assert usb_ptfe.valido and abs(usb_ptfe.theta_medio - 110) < 0.8
+    bajo_ptfe = medir(render(ptfe, MICROSCOPIO_USB_BAJO), MICROSCOPIO_USB_BAJO.um_por_px)
+    assert bajo_ptfe.valido and abs(bajo_ptfe.theta_medio - 110) < 0.8
 
-    hq_vidrio = medir(render(vidrio, CAMARA_HQ), CAMARA_HQ.um_por_px)
-    assert hq_vidrio.valido and abs(hq_vidrio.theta_medio - 12) < 0.5
+    mil = medir(render(vidrio, MICROSCOPIO_USB), MICROSCOPIO_USB.um_por_px)
+    assert mil.valido and abs(mil.theta_medio - 12) < 0.5
+
+    # Y la HQ, que es la óptica que se iba a comprar, no mejora eso: a 4,93
+    # frente a 5,21 µm/px la diferencia en el peor caso del barrido es de
+    # centésimas de grado. Su ventaja real es el CSI, no la resolución.
+    hq = medir(render(vidrio, CAMARA_HQ), CAMARA_HQ.um_por_px)
+    assert hq.valido and abs(hq.theta_medio - 12) < 0.5
+    assert abs(abs(mil.theta_medio - 12) - abs(hq.theta_medio - 12)) < 0.25
 
 
 def test_gota_pendiente_se_renderiza():

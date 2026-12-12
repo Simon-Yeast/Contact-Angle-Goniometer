@@ -31,12 +31,13 @@ SS = 4          # factor de supermuestreo
 
 @dataclass
 class Optica:
-    """Cómo ve la cámara. Los valores por defecto son los del microscopio USB."""
-    ancho_px: int = 640
-    alto_px: int = 480
-    um_por_px: float = 15.62        # 10 mm de campo en 640 px (§4.4)
-    desenfoque_px: float = 0.9      # sigma del gaussiano, en píxeles finales
-    ruido: float = 2.2              # desviación del ruido, en niveles de gris
+    """Cómo ve la cámara. Los valores por defecto son los del microscopio USB
+    a su resolución anunciada de 1080p."""
+    ancho_px: int = 1920
+    alto_px: int = 1080
+    um_por_px: float = 5.21         # 10 mm de campo en 1920 px
+    desenfoque_px: float = 1.0      # sigma del gaussiano, en píxeles finales
+    ruido: float = 1.8              # desviación del ruido, en niveles de gris
     fondo: int = 232                # nivel de la retroiluminación
     vineteo: float = 0.10           # caída de luz hacia los bordes
     semilla: int = 0
@@ -46,8 +47,16 @@ class Optica:
         return self.ancho_px * self.um_por_px / 1000.0
 
 
-# Perfiles de las dos cámaras del proyecto, para comparar lado a lado.
+# Perfiles para comparar lado a lado.
+#
+# MICROSCOPIO_USB y MICROSCOPIO_USB_BAJO no son dos cámaras: son el mismo
+# microscopio bajo las dos lecturas posibles de su escala, que sigue sin
+# medirse (P-01). Se anuncia como 1080p, que sobre el campo de 10 mm da
+# 5,21 µm/px; si ese 1080p es interpolado desde 640 px, son 15,62 µm/px.
+# El perfil por defecto del equipo es el de 1080p.
 MICROSCOPIO_USB = Optica()
+MICROSCOPIO_USB_BAJO = Optica(ancho_px=640, alto_px=480, um_por_px=15.62,
+                              desenfoque_px=0.9, ruido=2.2)
 CAMARA_HQ = Optica(ancho_px=2028, alto_px=1520, um_por_px=4.93,
                    desenfoque_px=1.1, ruido=1.4)
 

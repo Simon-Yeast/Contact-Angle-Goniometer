@@ -90,9 +90,9 @@ const ENSAYO_A = Object.assign(new Ensayo(), {
     const ta = cola.reduce((a, m) => a + m.theta, 0) / cola.length;
     const tr = re.reduce((a, m) => a + m.theta, 0) / re.length;
     return [
-      ['Ángulo de avance (θ<sub>A</sub>)', dec2(ta, 2) + '°', dec2(this.THETA_A, 2) + '°'],
-      ['Ángulo de retroceso (θ<sub>R</sub>)', dec2(tr, 2) + '°', dec2(this.THETA_R, 2) + '°'],
-      ['Histéresis (Δθ)', dec2(ta - tr, 2) + '°', dec2(this.THETA_A - this.THETA_R, 2) + '°'],
+      ['Ángulo de avance (θ<sub>A</sub>)', dec2(ta, 2) + '°', ''],
+      ['Ángulo de retroceso (θ<sub>R</sub>)', dec2(tr, 2) + '°', ''],
+      ['Histéresis (Δθ)', dec2(ta - tr, 2) + '°', ''],
       ['Cuadros medidos', String(ms.length), '']
     ];
   }
@@ -160,12 +160,12 @@ const ENSAYO_B = Object.assign(new Ensayo(), {
     for (const m of ms) {
       if (m.fase === 'desliza') {
         return [
-          ['Ángulo de deslizamiento (α)', dec2(m.alpha, 2) + '°', dec2(this.ALPHA_DESLIZA, 2) + '°'],
+          ['Ángulo de deslizamiento (α)', dec2(m.alpha, 2) + '°', ''],
           ['Volumen de la gota', dec2(this.VOLUMEN, 1) + ' µL', ''],
           ['Ángulo de avance (θ<sub>A</sub>)',
-           (m.thetaIzq ? dec2(m.thetaIzq, 2) : '—') + '°', dec2(m.vIzq, 2) + '°'],
+           (m.thetaIzq ? dec2(m.thetaIzq, 2) : '—') + '°', ''],
           ['Ángulo de retroceso (θ<sub>R</sub>)',
-           (m.thetaDer ? dec2(m.thetaDer, 2) : '—') + '°', dec2(m.vDer, 2) + '°'],
+           (m.thetaDer ? dec2(m.thetaDer, 2) : '—') + '°', ''],
           ['Cuadros medidos', String(ms.length), '']
         ];
       }
@@ -222,7 +222,7 @@ const ENSAYO_C = Object.assign(new Ensayo(), {
     const u = buenas[buenas.length - 1];
     return [
       ['Tensión superficial (γ)', dec2(g, 2) + ' mN/m', '72,80 mN/m'],
-      ['Error', dec2(g - GAMMA * 1000, 2) + ' mN/m  (' +
+      ['Desviación del tabulado', dec2(g - GAMMA * 1000, 2) + ' mN/m  (' +
                 dec2((g - GAMMA * 1000) / (GAMMA * 10), 2) + ' %)', ''],
       ['Factor de forma (S)', dec2(u.S, 4), ''],
       ['Diámetro ecuatorial (d<sub>e</sub>)', dec2(u.de, 3) + ' mm', ''],

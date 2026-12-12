@@ -520,3 +520,62 @@ no corta la línea base». Eso manda a buscar el problema al ajuste cuando lo
 que falta es óptica. Ahora, si la gota no llega al mínimo de píxeles, ésa es
 la razón que se reporta, sea cual sea el síntoma.
 
+
+---
+
+## D-018 · El equipo mide con el microscopio USB, no con la cámara HQ
+
+**Fecha:** diciembre de 2026 · **Estado:** vigente, condicionada a P-01
+
+Hasta ahora todo el proyecto daba por sentado que el microscopio USB era la
+cámara de desarrollo y que el instrumento terminado llevaría la cámara HQ
+IMX477. La interfaz lo decía con esas palabras: ofrecía elegir entre
+«Microscopio USB» y «Cámara HQ», y la nota al pie del microscopio terminaba en
+«ésa es la razón de ser de la cámara buena».
+
+**Eso estaba mal planteado, y el error venía de un supuesto, no de una
+medición.** Los 15,62 µm/px del microscopio salen de suponer que su sensor
+entrega 640 px sobre el campo de 10 mm. El aparato se anuncia como 1080p. Si
+ese 1080p es real, son **5,21 µm/px**, que es prácticamente la escala de la
+HQ (4,93). El supuesto de 640 px nunca se midió: es P-01, y es un factor 3.
+
+**Medido en el banco** (barrido de 12° a 115°, gota de 3–10 µL, mismo campo
+de 10 mm, mismo código de medición):
+
+| Óptica | Peor error | Casos que miden | ms por cuadro |
+|---|---|---|---|
+| Microscopio a **5,21 µm/px** (1080p) | **0,48°** | 10 de 10 | 128 |
+| Cámara HQ a 4,93 µm/px | 0,50° | 10 de 10 | 180 |
+| Microscopio a 15,62 µm/px (640 px) | 1,01° | 8 de 10 | 28 |
+
+Y los tres ensayos completos con el microscopio a 1080p: histéresis 15,99°
+contra 16,00 de referencia, α de deslizamiento 26,78° contra 26,00, y
+γ = 72,91 mN/m contra 72,80 tabulado (0,15 %).
+
+**Las consecuencias:**
+
+1. **La HQ no mejora la resolución.** Las dos escalas difieren en 5 %, y en el
+   barrido eso son centésimas de grado. Lo que decidía el resultado nunca fue
+   el modelo de cámara sino cuántos píxeles de alto tiene la gota, y a 5,21
+   µm/px una gota de 10 µL a 12° sobre vidrio mide 72 px, por encima del
+   mínimo de 45. A 15,62 medía 24 y se rechazaba.
+2. **Es más rápida de procesar**, no más lenta: 1920×1080 son 2,07 Mpx contra
+   3,08 de la HQ. Importa para el Pi 5, que es donde esto corre.
+3. **Los $642.091 de la óptica definitiva** —cámara, lente 8–50 mm y cable
+   CSI— dejan de justificarse por resolución. Su ventaja real y única es el
+   bus: conectada por CSI libera los dos puertos USB3. Eso es una ventaja de
+   integración, no de medición, y hay que decidirla como tal.
+4. **P-01 pasa de bloquear el presupuesto de error a decidir una compra.** Si
+   la escala medida sale cerca de 5 µm/px, el instrumento está completo con el
+   microscopio. Si sale cerca de 15, vuelve a hacer falta óptica mejor.
+
+**Lo que la interfaz muestra ahora.** Una sola cámara, el microscopio, y dos
+escenarios de *escala* en vez de dos cámaras: 1080p (5,21 µm/px) por defecto y
+640 px (15,62) como caso malo, para ver qué se pierde si la medición de P-01
+sale por ahí. La barra de estado lleva la cámara y su escala calibrada, que es
+lo que hace interpretable todo lo demás.
+
+**Lo que no cambia.** `CAMARA_HQ` sigue en `vision/sintetica.py` y en el banco
+de verificación, porque la decisión de compra está abierta y conviene poder
+comparar. Y la escala sigue sin aceptar ningún número teórico: va en
+configuración y se mide con patrón, igual que D-005 para los µL/micropaso.

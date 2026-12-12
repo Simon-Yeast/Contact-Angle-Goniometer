@@ -3,8 +3,9 @@
 window.R8=(function(){
   const o={barrido:[],ens:[]};
   const ctx=document.getElementById('c').getContext('2d',{willReadFrequently:true});
-  // barrido de angulos, las dos opticas
-  for (const op of ['hq','usb'])
+  // barrido de angulos: los dos escenarios de escala del microscopio, y la HQ
+  // como referencia superior
+  for (const op of ['usb','usb640','hq'])
   for (const [v,t] of [[10,12],[5,20],[10,30],[10,45],[5,60],[5,70],[5,90],[5,100],[5,110],[3,115]]) {
     const opt=OPTICAS[op], t0=performance.now();
     const r=render(ctx,{tipo:'sesil',volumenUl:v,thetaIzq:t,thetaDer:t,baseRel:0.78,
@@ -15,9 +16,9 @@ window.R8=(function(){
       modo:m.modo||'', rms:m.valido?+m.rms.toFixed(3):null, motivo:m.motivo,
       ms:Math.round(performance.now()-t0)});
   }
-  // los tres ensayos con la HQ
+  // los tres ensayos con el microscopio a 1080p, que es lo que lleva el equipo
   for (const k of ['A','B','C']) {
-    const e=ENSAYOS[k], ms=[], t0=performance.now(), opt=OPTICAS.hq;
+    const e=ENSAYOS[k], ms=[], t0=performance.now(), opt=OPTICAS.usb;
     let gp=0;
     for (let t=0;t<=e.duracion;t+=3) {
       const st=e.estado(t), r=render(ctx,st.escena,opt);

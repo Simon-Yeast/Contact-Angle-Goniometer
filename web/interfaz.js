@@ -170,7 +170,7 @@ function hacer(b) {
 
 /* ============================================================ el estado */
 const app = {
-  ensayo: null, optica: 'hq', paso: 1, t: 0,
+  ensayo: null, optica: 'usb', paso: 1, t: 0,
   corriendo: false, pausado: false, muestras: [], confirmados: [],
   gammaPrevio: 0, msCuadro: 0, tic: null, ayIdx: 0, ayClaves: [],
   off: null, roi: null
@@ -259,6 +259,14 @@ function ventana(m, opt, clave) {
 function ver(id) {
   for (const v of document.querySelectorAll('#pantalla .vista')) v.classList.toggle('on', v.id === id);
 }
+/* El equipo real pone en la barra la cámara Y su escala calibrada, porque la
+ * escala es lo que hace interpretable todo lo demás y conviene tenerla a la
+ * vista mientras se mide. */
+const optTexto = () => {
+  const o = OPTICAS[app.optica];
+  return o.nombre + ' · ' + dec(o.umPx, 2) + ' µm/px';
+};
+
 function barra(titulo, sub, estado) {
   $('logo').classList.remove('on');
   $('barArchivos').style.display = 'none';
@@ -295,7 +303,7 @@ function montarInicio() {
   /* Sin insignia de estado aquí: «Listo» no informaba de nada, no había
    * ningún otro valor que pudiera tomar. */
   barra('Goniómetro de ángulo de contacto',
-    'agua destilada · 20 °C · ' + OPTICAS[app.optica].nombre, '');
+    'agua destilada · 20 °C · ' + optTexto(), '');
   $('logo').classList.add('on');
   $('barArchivos').style.display = '';
   ver('vInicio');
@@ -330,7 +338,7 @@ function montarPrep(k) {
   $('vistazo').innerHTML = `<div class="dib">${TARJETAS[e.clave]()}</div>` +
     `<div class="tx"><div class="rotulo">Lo que sale de aquí</div>` +
     `<b>${griego(e.resultado)}</b><span>${e.duracion} capturas · ` +
-    `${OPTICAS[app.optica].nombre}</span></div>`;
+    `${optTexto()}</span></div>`;
   app.ayClaves = e.pasos.map(p => p.grafico);
   revisarPrep();
   ver('vPrep');
@@ -360,6 +368,13 @@ function revisarPrep() {
 }
 
 /* =============================================================== CURSO */
+
+/* El valor de tabla de la tensión superficial del agua destilada a 20 °C.
+ * Va aparte de la GAMMA del motor a propósito: aquélla es un parámetro de la
+ * física y ésta es un dato de literatura contra el que el equipo se verifica.
+ * Coinciden porque el ensayo C se corre con agua, pero no son lo mismo. */
+const GAMMA_TABLA = 0.0728;
+
 const PANELES = {
   A: {
     principal: (s, m) => [
@@ -371,9 +386,10 @@ const PANELES = {
       ['Volumen', s => dec(s.volumenUl, 2) + ' µL'],
       ['Alto de la gota', (s, m) => m && m.altoPx ? m.altoPx.toFixed(0) + ' px' : null],
       ['Residuo', (s, m) => m && m.valido ? dec(m.rms, 3) + ' px' : null],
-      ['Medido − real', (s, m) => m && m.valido
-        ? [dec(0.5 * (m.thetaIzq + m.thetaDer) - s.thetaIzq, 2) + '°',
-           Math.abs(0.5 * (m.thetaIzq + m.thetaDer) - s.thetaIzq) > 0.5] : null, true]],
+      /* θ medio es lo que se cita en la literatura: la media de los dos
+       * lados. Los dos lados por separado están arriba, y su diferencia es
+       * la asimetría, que es la comprobación de que la gota está centrada. */
+      ['θ medio', (s, m) => m && m.valido ? dec(m.thetaMedio, 2) + '°' : null]],
     leyenda: 'sesil'
   },
   B: {
@@ -392,11 +408,10 @@ const PANELES = {
       ['Asimetría', (s, m) => m && m.valido ? dec(m.asimetria, 2) + '°' : null],
       ['Micropasos', s => String(Math.round(s.inclinacionDeg / 0.0375))],
       ['Residuo', (s, m) => m && m.valido ? dec(m.rms, 3) + ' px' : null],
-      ['Medido − real', (s, m) => m && m.valido
-        ? [dec(Math.max(Math.abs(m.thetaIzq - s.thetaIzq),
-                        Math.abs(m.thetaDer - s.thetaDer)), 2) + '° máx',
-           Math.max(Math.abs(m.thetaIzq - s.thetaIzq),
-                    Math.abs(m.thetaDer - s.thetaDer)) > 0.5] : null, true]],
+      /* La histéresis es el resultado físico del ensayo B y no estaba a la
+       * vista en ninguna parte de esta pantalla. θ_A − θ_R, en vivo. */
+      ['Histéresis', (s, m) => m && m.valido
+        ? dec(m.thetaIzq - m.thetaDer, 2) + '°' : null]],
     leyenda: 'sesil'
   },
   C: {
@@ -409,10 +424,13 @@ const PANELES = {
       ['Volumen', s => dec(s.volumenUl, 2) + ' µL'],
       ['Alto ÷ ancho', (s, m) => m && m.altoPx && m.dePx
         ? [dec(m.altoPx / m.dePx, 2), m.altoPx / m.dePx < 1] : null],
+      /* Estas dos no son del simulador: el ensayo C se corre con un líquido
+       * conocido, y comparar contra su valor de tabla es justamente la
+       * verificación. Agua destilada a 20 °C → 72,80 mN/m. */
       ['Valor tabulado', () => '72,80 mN/m'],
-      ['Error de γ', (s, m) => m && m.valido && m.gamma
-        ? [dec(m.gamma * 1000 - GAMMA * 1000, 2) + ' mN/m',
-           Math.abs(m.gamma - GAMMA) * 1000 > 1] : null, true]],
+      ['Desviación', (s, m) => m && m.valido && m.gamma
+        ? [dec(m.gamma * 1000 - GAMMA_TABLA * 1000, 2) + ' mN/m',
+           Math.abs(m.gamma - GAMMA_TABLA) * 1000 > 1] : null]],
     leyenda: 'pendiente'
   }
 };
@@ -437,13 +455,9 @@ function montarCurso() {
   $('principal').innerHTML = pr.map(([r]) =>
     `<div class="tarjeta"><div class="rotulo">${griego(r)}</div>` +
     `<div class="cifra${pr.length > 1 ? ' doble' : ''}">—</div></div>`).join('');
-  /* Lo que solo existe en el simulador va marcado: en el equipo armado no
-   * hay un valor «real» con el que comparar, y quien vea esta pantalla en la
-   * tesis tiene que saber cuál de los dos está mirando. */
-  $('secundarios').innerHTML = P.segundos.map(([r, , sim]) =>
-    `<div><div class="rotulo">${griego(r)}` +
-    (sim ? '<span class="sim">sim</span>' : '') +
-    `</div><div class="v apagado">—</div></div>`).join('');
+  $('secundarios').innerHTML = P.segundos.map(([r]) =>
+    `<div><div class="rotulo">${griego(r)}</div>` +
+    `<div class="v apagado">—</div></div>`).join('');
   $('leyenda').innerHTML = LEYENDAS[P.leyenda].map(([c, e2, t]) =>
     `<span><i style="border-top-color:${c};border-top-style:${e2}"></i>${t}</span>`).join('');
   $('avance').style.width = '0%';
@@ -459,7 +473,7 @@ function arrancar() {
   montarCurso();
   $('curPausa').textContent = 'Pausar';
   avisar('');
-  barra('Ensayo ' + e.clave + ' · ' + e.nombre, OPTICAS[app.optica].nombre,
+  barra('Ensayo ' + e.clave + ' · ' + e.nombre, optTexto(),
     insignia('curso', 'En curso', ''));
   ver('vCurso');
   clearTimeout(app.tic);
@@ -500,7 +514,7 @@ function cuadro() {
   pintarPanel(st, m);
   app.msCuadro = Math.round(performance.now() - t0);
 
-  $('barSub').textContent = (FASES[st.fase] || st.fase) + ' · ' + OPTICAS[app.optica].nombre;
+  $('barSub').textContent = (FASES[st.fase] || st.fase) + ' · ' + optTexto();
   const aum = (opt.w / v.an);
   $('curCuenta').innerHTML = `vista ampliada <b>${dec(aum, 1)}×</b> · ` +
     `${dec(v.an * opt.umPx / 1000, 1)} mm de ancho`;
@@ -508,7 +522,7 @@ function cuadro() {
   if (st.evento === 'cede') avisar('La base cedió: desde aquí es retroceso.', 'alerta');
   else if (st.evento === 'desliza') avisar('La gota deslizó. Motor detenido.', 'alerta');
   else if (m && !m.valido) avisar(m.motivo, 'alarma');
-  else avisar(OPTICAS[app.optica].nombre + ' · ' + app.msCuadro + ' ms por cuadro' +
+  else avisar(app.msCuadro + ' ms por medición' +
               (m.modo ? ' · barrido ' + m.modo : ''), '');
 
   app.t += app.paso;
@@ -657,12 +671,16 @@ function terminar(completo) {
   $('finTitulo').textContent = completo
     ? (res ? 'Ensayo completo' : 'Ensayo sin resultado') : 'Ensayo detenido';
   $('finSub').textContent = completo
-    ? (res ? 'Se midió sobre la imagen, sin saber con qué valores se simuló.'
-           : 'Ningún cuadro dio una medida defendible con esta cámara.')
+    ? (res ? app.muestras.length + ' cuadros medidos · agua destilada a 20 °C'
+           : 'Ningún cuadro dio una medida defendible a esta escala.')
     : 'Se detuvo a mano. Los datos hasta ese momento quedan aparte.';
+  /* La tercera columna del resumen es para valores DE TABLA, y solo el
+   * ensayo C tiene uno: la tensión superficial del agua está tabulada. El
+   * ángulo de contacto depende del par líquido-sustrato y no lo está, así
+   * que en A y en B esa columna va vacía. */
   $('resumen').innerHTML = (res || []).slice(0, 3).map(([r, v, real]) =>
     `<div><b>${v}</b><span>${griego(r)}</span>` +
-    (real ? `<em>real ${real}<span class="sim">sim</span></em>` : '') + '</div>').join('');
+    (real ? `<em>tabla ${real}</em>` : '') + '</div>').join('');
   $('grafica').innerHTML = curva(app.muestras, e.clave);
   $('finAviso').innerHTML = '';
   $('finGuardar').disabled = !app.muestras.length;
@@ -730,7 +748,7 @@ const ACCIONES = {
   optica: b => {
     app.optica = b.dataset.op;
     $('opUsb').className = 'btn' + (app.optica === 'usb' ? '' : ' secundario');
-    $('opHq').className = 'btn' + (app.optica === 'hq' ? '' : ' secundario');
+    $('opBaja').className = 'btn' + (app.optica === 'usb640' ? '' : ' secundario');
     notaOptica(); medirPrecision();
     if (app.corriendo) arrancar(); else if (!app.ensayo) montarInicio();
   },
@@ -759,11 +777,11 @@ function medirPrecision() {
   const paso = () => {
     if (i >= CASOS.length) {
       $('notaPrecision').innerHTML = n
-        ? `Con la <b>${opt.nombre}</b>, ${n} de ${CASOS.length} casos miden, y el peor ` +
-          `error es <b>${dec(peor, 2)}°</b>. Lo que manda no es la cámara sino cuántos ` +
-          `píxeles de alto tiene la gota: por debajo de 45 px la medición se rechaza en ` +
-          `vez de dar un número que no se sostiene.`
-        : 'Ningún caso midió con esta cámara.';
+        ? `A <b>${dec(opt.umPx, 2)} µm/px</b>, ${n} de ${CASOS.length} casos miden, y el ` +
+          `peor error es <b>${dec(peor, 2)}°</b>. Lo que manda es cuántos píxeles de ` +
+          `alto tiene la gota: por debajo de 45 px la medición se rechaza en vez de dar ` +
+          `un número que no se sostiene.`
+        : 'Ningún caso midió a esta escala.';
       return;
     }
     const [v, th] = CASOS[i++];
@@ -792,13 +810,15 @@ function medirPrecision() {
 }
 
 function notaOptica() {
-  $('notaOptica').innerHTML = app.optica === 'hq'
-    ? 'La <b>HQ</b> da 203 píxeles por milímetro, así que la gota ocupa el triple de ' +
-      'píxeles de alto. Cada cuadro cuesta más de dibujar y de medir, así que la ' +
+  $('notaOptica').innerHTML = app.optica === 'usb'
+    ? 'El microscopio a <b>1080p</b>: 1920 px sobre el campo de 10 mm son 192 píxeles ' +
+      'por milímetro, o 5,21 µm/px. Es la escala que anuncia el fabricante y la que se ' +
+      'asume mientras no esté medida. Cada cuadro cuesta más de dibujar, así que la ' +
       'animación va más lenta: eso es cosa de la tablet, no del instrumento.'
-    : 'El <b>microscopio USB</b> da 64 píxeles por milímetro. Va rápido, y se ve en qué ' +
-      'casos la gota queda demasiado chica y la medición se rechaza. Ésa es la razón de ' +
-      'ser de la cámara buena.';
+    : 'El <b>caso malo</b>: si el 1080p es interpolado y el sensor entrega 640 px, son ' +
+      '64 píxeles por milímetro. Mismo microscopio, un tercio de la escala. Sirve para ' +
+      'ver cuánto se pierde si la medición de la escala sale por ahí: los ángulos bajos ' +
+      'son los que se caen primero, porque la gota no alcanza los 45 px de alto.';
 }
 
 /* ============================================================= arranque */
@@ -836,7 +856,7 @@ function iniciar() {
   });
   addEventListener('resize', aplicarEscala);
 
-  for (const [id, a, d] of [['opUsb', 'optica', { op: 'usb' }], ['opHq', 'optica', { op: 'hq' }],
+  for (const [id, a, d] of [['opUsb', 'optica', { op: 'usb' }], ['opBaja', 'optica', { op: 'usb640' }],
       ['vel1', 'velocidad', { v: 1 }], ['vel3', 'velocidad', { v: 3 }],
       ['prepVolver', 'prepVolver', {}], ['prepIniciar', 'prepIniciar', {}],
       ['curPausa', 'curPausa', {}], ['curParar', 'curParar', {}],

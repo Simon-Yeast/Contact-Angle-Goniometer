@@ -312,7 +312,7 @@ El microscopio USB (MICRO600X-USB) a 10 mm de campo con 640 px da **15,6 µm/px*
 
 **Estrategia de desarrollo:** usar una superficie hidrofóbica — **cinta de PTFE o Parafilm**, que dan ángulos de 90–110°, donde la gota mide 107 px de alto. Así se valida todo el pipeline con geometría fácil, y después se pasa al vidrio con la cámara buena.
 
-**El instrumento no está terminado sin la cámara HQ.** Está presupuestada ($642.091 con el lente) pero agotada en el proveedor.
+> **Esto quedó revisado por D-018 y ahora depende de P-01.** Los 19 px y los 107 px de arriba salen de suponer 15,62 µm/px, es decir que el sensor del microscopio entrega 640 px. Si su 1080p es real, la escala es 5,21 µm/px, la misma gota sobre vidrio mide 72 px y mide bien: en el barrido de banco el microscopio a esa escala empata con la HQ (0,48° contra 0,50° de peor error, 10 de 10 casos). La estrategia de desarrollar sobre PTFE sigue siendo la correcta mientras la escala no esté medida, pero **la cámara HQ ya no se justifica por resolución**; su ventaja es el bus CSI, que libera los dos puertos USB3. Está presupuestada ($642.091 con el lente) y agotada en el proveedor, y la compra queda abierta hasta medir la escala.
 
 ### 4.5 Difracción y borde subpíxel
 
@@ -1412,4 +1412,4 @@ Estos faltan y son necesarios para enfocar bien el trabajo:
 
 **El plan de software:** Python + OpenCV + PySide6 + lgpio sobre Bookworm. Abstracción de cámara con implementación de archivo para desarrollar contra un corpus grabado sin hardware. Detección de borde subpíxel por centroide del gradiente (~0,1 px, D-017). Validación contra OpenDrop.
 
-**El riesgo principal:** la cámara definitiva está agotada, y con el microscopio USB una gota de agua sobre vidrio mide 19 píxeles de alto. Por eso se desarrolla sobre PTFE, donde mide 107.
+**El riesgo principal:** la escala del microscopio no está medida (P-01), y es un factor 3. Si entrega 1920 px sobre el campo de 10 mm —los 5,21 µm/px que anuncia— el instrumento está completo con él y una gota de agua sobre vidrio mide 72 px. Si su 1080p es interpolado desde 640 px, la misma gota mide 19 y hace falta óptica mejor, que está agotada en el proveedor. Por eso se desarrolla sobre PTFE, donde la gota mide holgado en los dos casos, y por eso medir la escala es lo primero (D-018).

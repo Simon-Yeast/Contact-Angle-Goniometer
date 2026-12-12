@@ -39,13 +39,13 @@ from ..config import cargar_hardware
 from ..ensayos import ENSAYOS
 from ..sistema import Goniometro
 from ..vision.medicion import medir
-from ..vision.sintetica import MICROSCOPIO_USB, CAMARA_HQ, render
+from ..vision.sintetica import MICROSCOPIO_USB, MICROSCOPIO_USB_BAJO, CAMARA_HQ, render
 from .ayuda import PanelAyuda
 from .estilo import (ALARMA, ALTO, ANCHO, ATENCION, BORDE, BORDE_FUERTE, DATO,
                      FONDO, NEUTRO, SUPERFICIE, TACTIL_ALTO, TACTIL_ANCHO,
                      TEXTO, TEXTO2, TEXTO3, TIPO, VISOR, css_boton, mm_h, mm_v)
 
-OPTICA = CAMARA_HQ
+OPTICA = MICROSCOPIO_USB
 
 
 def boton(txt, ancho_mm, destructivo=False):

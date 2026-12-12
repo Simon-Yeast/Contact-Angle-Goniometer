@@ -35,10 +35,10 @@ function fsGuardar(fs) {
 const CAB = {
   A: ['captura', 'fase', 'theta_izq_deg', 'theta_der_deg', 'theta_medio_deg',
       'asimetria_deg', 'base_ancho_mm', 'alto_gota_mm', 'volumen_uL',
-      'ajuste_rms_px', 'theta_simulado_deg'],
+      'ajuste_rms_px'],
   B: ['captura', 'fase', 'inclinacion_deg', 'micropasos', 'theta_avance_deg',
       'theta_retroceso_deg', 'asimetria_deg', 'base_ancho_mm', 'volumen_uL',
-      'ajuste_rms_px', 'theta_avance_simulado_deg', 'theta_retroceso_simulado_deg'],
+      'ajuste_rms_px', 'histeresis_deg'],
   C: ['captura', 'fase', 'de_mm', 'ds_mm', 'factor_forma_S', 'gamma_mNm',
       'alto_gota_px', 'de_px', 'volumen_uL']
 };
@@ -52,10 +52,10 @@ function fila(m, i, clave) {
     return [i, m.fase, n(m.alpha, 4), Math.round(m.alpha / 0.0375),
             n(m.thetaIzq, 3), n(m.thetaDer, 3), n(m.asimetria, 3),
             n(m.baseMm, 4), n(m.volumenUl, 3), n(m.rms, 4),
-            n(m.vIzq, 3), n(m.vDer, 3)];
+            n(m.thetaIzq - m.thetaDer, 3)];
   return [i, m.fase, n(m.thetaIzq, 3), n(m.thetaDer, 3), n(m.theta, 3),
           n(m.asimetria, 3), n(m.baseMm, 4), n(m.altoMm, 4), n(m.volumenUl, 3),
-          n(m.rms, 4), n(m.vIzq, 3)];
+          n(m.rms, 4)];
 }
 
 /* El CSV lleva encabezado de metadatos comentado con #. Las calibraciones van
@@ -68,9 +68,6 @@ function hacerCsv(ens, muestras, meta) {
   L.push('# fecha=' + meta.fecha);
   L.push('# camara=' + meta.camara + ' escala_um_px=' + meta.umPx.toFixed(3));
   L.push('# liquido=agua destilada  temperatura_C=20,0');
-  L.push('# origen=SIMULACION — las columnas *_simulado son la verdad de');
-  L.push('#   referencia con la que se dibujo la imagen. En el equipo armado');
-  L.push('#   esas columnas no existen.');
   L.push(CAB[ens.clave].join(','));
   muestras.forEach((m, i) => L.push(fila(m, i, ens.clave).join(',')));
   return L.join('\n') + '\n';

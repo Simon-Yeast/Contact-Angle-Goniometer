@@ -152,15 +152,26 @@ function pendiente(volUl, rAgujaMm) {
 
 /* ---------- Cámara sintética ------------------------------------------ */
 const OPTICAS = {
-  usb: { id:'usb', nombre: 'Microscopio USB', w: 640,  h: 480,  umPx: 15.62, blur: 0.9, ruido: 2.2, ss: 2 },
-  hq:  { id:'hq',  nombre: 'Cámara HQ',       w: 2028, h: 1520, umPx: 4.93,  blur: 1.1, ruido: 1.4, ss: 1 }
+  usb:    { id:'usb',    nombre: 'Microscopio USB', w: 1920, h: 1080, umPx: 5.21,  blur: 1.0, ruido: 1.8, ss: 1 },
+  usb640: { id:'usb640', nombre: 'Microscopio USB', w: 640,  h: 480,  umPx: 15.62, blur: 0.9, ruido: 2.2, ss: 2 },
+  hq:     { id:'hq',     nombre: 'Cámara HQ',       w: 2028, h: 1520, umPx: 4.93,  blur: 1.1, ruido: 1.4, ss: 1 }
 };
-/* Las dos a su escala real, con el mismo campo de 10 mm. La diferencia entre
- * ellas es justo el punto: la HQ da 3,2 veces más píxeles por milímetro, y lo
- * que limita la medición es cuántos píxeles de ALTO tiene la gota. La HQ se
- * dibuja sin supermuestrear porque 2028×1520 ya es mucho para una tablet; el
- * desenfoque del objetivo hace de suavizado. Por eso se usa para comparar de
- * a una imagen, no para animar. */
+/* Las tres sobre el mismo campo de 10 mm de ancho, que es el que necesita una
+ * gota de 10 µL a ángulo bajo (8,34 mm de base).
+ *
+ * `usb` y `usb640` NO son dos cámaras: son el mismo microscopio bajo las dos
+ * lecturas posibles de su escala, que todavía no está medida (P-01). Se
+ * anuncia como 1080p; si el sensor de verdad entrega 1920 px, la escala es
+ * 5,21 µm/px. Si el 1080p es interpolado desde 640 —cosa habitual en
+ * microscopios USB baratos— son 15,62 µm/px, que es el caso malo. Lo que
+ * limita la medición es cuántos píxeles de ALTO tiene la gota, así que la
+ * diferencia entre los dos escenarios decide si se miden ángulos bajos o no.
+ *
+ * `hq` queda para comparar de a una imagen en el banco de verificación, no
+ * para la interfaz: el equipo lleva el microscopio.
+ *
+ * A 1920×1080 y 2028×1520 se dibuja sin supermuestrear, porque ya es mucho
+ * para una tablet; el desenfoque del objetivo hace de suavizado. */
 
 function render(ctx, esc, opt, ss) {
   ss = ss || opt.ss || 2;

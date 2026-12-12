@@ -613,14 +613,28 @@ function encima(m, opt, clave, v) {
 /* La curva del ensayo. Tres números no dicen lo que dice la forma: el ensayo
  * A es una meseta, una bajada y otra meseta, y ahí se ve de un vistazo si la
  * base se ancló de verdad o si el ángulo venía derivando desde antes. */
+/* Un subíndice DENTRO de un <text> de SVG.
+ *
+ * No se puede usar <sub> aquí, aunque el SVG se inserte con innerHTML y
+ * parezca HTML. <sub> está en la lista de etiquetas que obligan al parser a
+ * salir del contenido extranjero: al encontrarla CIERRA el <svg> y todo lo
+ * que sigue —el resto de la leyenda y el título del eje— se reinterpreta
+ * como HTML suelto y aparece debajo del gráfico. Pasaba exactamente eso.
+ *
+ * El dy hay que devolverlo en el mismo tspan que lleva el texto siguiente:
+ * en SVG los desplazamientos se acumulan, y un tspan vacío no arrastra nada
+ * porque no tiene caracteres. Por eso la cola va como segundo argumento. */
+const subSvg = (t, cola) =>
+  `<tspan dy="3" font-size="9">${t}</tspan><tspan dy="-3">${cola}</tspan>`;
+
 function curva(ms, clave) {
   const series = [];
   if (clave === 'C') {
     series.push({ c: 'var(--acento-hondo)', p: ms.map((m, i) => [i, m.gamma * 1000]) });
   } else if (clave === 'B') {
-    series.push({ c: 'var(--info)', n: 'avance (θ<sub>A</sub>)',
+    series.push({ c: 'var(--info)', n: 'avance (θ' + subSvg('A', ')'),
                   p: ms.map(m => [m.alpha, m.thetaIzq]) });
-    series.push({ c: 'var(--acento-hondo)', n: 'retroceso (θ<sub>R</sub>)',
+    series.push({ c: 'var(--acento-hondo)', n: 'retroceso (θ' + subSvg('R', ')'),
                   p: ms.map(m => [m.alpha, m.thetaDer]) });
   } else {
     series.push({ c: 'var(--acento-hondo)', p: ms.map((m, i) => [i, m.theta]) });

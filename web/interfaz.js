@@ -329,12 +329,23 @@ function montarPrep(k) {
     f.dataset.i = i;
     f.innerHTML = `<span class="marca espera"></span><div class="tx"><b>${p.titulo}</b>` +
       `<span>${p.detalle}</span></div><div class="lado">` +
-      `<button class="btn secundario compacto" data-accion="confirmar" data-i="${i}">Ya lo hice</button>` +
+      `<button class="btn secundario compacto" data-accion="confirmar" data-i="${i}">Confirmar</button>` +
       `</div>`;
     c.appendChild(f);
   });
-  $('luego').innerHTML = '<b>Después, el equipo:</b> ' +
-    e.pasos.filter(p => p.quien === 'equipo').map(p => p.titulo.toLowerCase()).join(' · ');
+  /* «operador-en-curso» es un paso tuyo que ocurre A MITAD del ensayo, no
+   * antes: subir la jeringa en el ensayo B, con la gota ya depositada. No
+   * puede ir en la lista de verificación —todavía no toca— pero tampoco
+   * puede desaparecer, porque el equipo se detiene a esperarlo. */
+  /* Solo la primera letra, no toLowerCase() entero: eso convertía «10 µL»
+   * en «10 µl» y «ES_SYR_UP» en minúsculas. Son unidades y nombres de
+   * señal, no prosa. */
+  const minuscula = t => t.charAt(0).toLowerCase() + t.slice(1);
+  $('luego').innerHTML = '<b>Después:</b> ' +
+    e.pasos.filter(p => p.quien !== 'operador').map(p =>
+      p.quien === 'operador-en-curso'
+        ? `<i class="tuyo">${minuscula(p.titulo)} (tú)</i>`
+        : minuscula(p.titulo)).join(' · ');
   $('vistazo').innerHTML = `<div class="dib">${TARJETAS[e.clave]()}</div>` +
     `<div class="tx"><div class="rotulo">Lo que sale de aquí</div>` +
     `<b>${griego(e.resultado)}</b><span>${e.duracion} capturas · ` +
@@ -519,7 +530,9 @@ function cuadro() {
   $('curCuenta').innerHTML = `vista ampliada <b>${dec(aum, 1)}×</b> · ` +
     `${dec(v.an * opt.umPx / 1000, 1)} mm de ancho`;
   $('avance').style.width = Math.min(100, 100 * app.t / e.duracion) + '%';
-  if (st.evento === 'cede') avisar('La base cedió: desde aquí es retroceso.', 'alerta');
+  if (st.evento === 'sale') avisar('Sale líquido. La gota toca el vidrio y empieza a crecer.');
+  else if (st.evento === 'aguja_fuera') avisar('Aguja fuera del campo y confirmada. La gota queda sola.');
+  else if (st.evento === 'cede') avisar('La base cedió: desde aquí es retroceso.', 'alerta');
   else if (st.evento === 'desliza') avisar('La gota deslizó. Motor detenido.', 'alerta');
   else if (m && !m.valido) avisar(m.motivo, 'alarma');
   else avisar(app.msCuadro + ' ms por medición' +
@@ -531,6 +544,7 @@ function cuadro() {
 }
 
 const FASES = {
+  dosificando: 'dosificando', retirando: 'retirando la aguja',
   avance: 'avanzando', anclada: 'base anclada, θ bajando', retroceso: 'retrocediendo',
   inclinando: 'inclinando', desliza: 'deslizó', colgando: 'formando la gota'
 };
@@ -872,6 +886,7 @@ function iniciar() {
 
   for (const [id, a, d] of [['opUsb', 'optica', { op: 'usb' }], ['opBaja', 'optica', { op: 'usb640' }],
       ['vel1', 'velocidad', { v: 1 }], ['vel3', 'velocidad', { v: 3 }],
+      ['axUsbConectar', 'usbConectar', {}], ['axUsbQuitar', 'usbQuitar', {}],
       ['prepVolver', 'prepVolver', {}], ['prepIniciar', 'prepIniciar', {}],
       ['curPausa', 'curPausa', {}], ['curParar', 'curParar', {}],
       ['finRepetir', 'finRepetir', {}], ['finInicio', 'finInicio', {}],

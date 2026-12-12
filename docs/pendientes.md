@@ -186,3 +186,32 @@ los resultados, pero la comparación hoy es a ojo.
 otra vez.
 
 ---
+
+## P-07 🟠 Que la memoria USB se monte sola en el equipo
+
+**Qué falta:** comprobar en el Pi que al enchufar una memoria aparezca montada
+bajo `/media`, y arreglarlo si no.
+
+**Por qué no está resuelto:** en Raspberry Pi OS con escritorio, quien monta
+automáticamente es el gestor de archivos. El equipo va a arrancar **en modo
+quiosco**, con la interfaz a pantalla completa y sin sesión de escritorio, y
+entonces no hay nadie que lo haga: el volumen existe para el núcleo pero no
+tiene punto de montaje, y `/proc/mounts` no lo muestra.
+
+**Qué hay que hacer**, por orden de preferencia:
+
+1. Instalar `udisks2` y un agente de montaje de usuario (`udiskie` es lo
+   habitual) lanzado junto con la interfaz. Es lo más parecido a lo que pasa
+   con escritorio y no pide reglas a medida.
+2. Si eso no cuaja en quiosco, una regla de udev que monte en
+   `/media/gonio/<etiqueta>` con `systemd-mount --no-block --automount=yes`.
+
+**Lo que ya está hecho y no depende de esto:** `almacenamiento.volumenes_de()`
+lee `/proc/mounts` y filtra por `/sys/block/<disco>/removable`, con pruebas.
+En cuanto algo monte, la interfaz ve la memoria sin cambios. Y `expulsar()`
+usa `udisksctl unmount`, que necesita `udisks2` de todas formas, así que la
+opción 1 cubre las dos cosas.
+
+**Cuánto corre:** no bloquea el porte de la interfaz. Sí bloquea que un
+estudiante pueda llevarse sus ensayos, que es la razón de haber hecho todo
+esto.

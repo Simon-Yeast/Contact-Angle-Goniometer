@@ -75,6 +75,10 @@ class Escena:
     aguja_visible: bool = True
     sustrato: bool = True
     desplazamiento_mm: float = 0.0       # la gota deslizándose
+    # Altura de la punta de la aguja sobre el vidrio, en mm. Cuando se da,
+    # manda sobre el cálculo automático: con ella se anima el retiro de la
+    # aguja en el ensayo B, con la gota ya depositada.
+    aguja_fondo_mm: float | None = None
     _cache: dict = field(default_factory=dict, repr=False)
 
 
@@ -85,6 +89,13 @@ def _contorno(esc: Escena):
              round(esc.aguja_r_mm, 4))
     if clave in esc._cache:
         return esc._cache[clave]
+    # Sin líquido no hay forma que integrar, y Young-Laplace no tiene
+    # solución para volumen cero: un ensayo empieza con la aguja sola.
+    if esc.volumen_ul <= 1e-4:
+        res = ([], 0.0, None)
+        esc._cache.clear()
+        esc._cache[clave] = res
+        return res
     if esc.tipo == "pendiente":
         p = fisica.pendiente(esc.volumen_ul, esc.aguja_r_mm)
         izq = [(-x, y) for x, y in p.pts][::-1]
@@ -116,24 +127,35 @@ def render(esc: Escena, opt: Optica = MICROSCOPIO_USB) -> np.ndarray:
     contorno, alto_mm, _ = _contorno(esc)
     dx = esc.desplazamiento_mm * s
 
-    if esc.tipo == "sesil" and contorno:
-        pts = np.array([[cx + x * s + dx, cy - y * s] for x, y in contorno], np.int32)
-        cv2.fillPoly(lienzo, [pts], 0, lineType=cv2.LINE_8)
+    # La aguja se dibuja HAYA O NO gota: un ensayo empieza con la aguja
+    # puesta y sin líquido, que es lo que se ve en el equipo real antes de
+    # dosificar. Antes colgaba del bloque de la gota y el primer cuadro salía
+    # vacío.
+    r = esc.aguja_r_mm * s
+    if esc.tipo == "pendiente":
+        cy = H * 0.30 * SS                   # la aguja entra por arriba
+    if esc.tipo == "sesil":
+        if contorno:
+            pts = np.array([[cx + x * s + dx, cy - y * s] for x, y in contorno], np.int32)
+            cv2.fillPoly(lienzo, [pts], 0, lineType=cv2.LINE_8)
         if esc.aguja_dentro and esc.aguja_visible:
-            # la aguja baja por el eje y se hunde hasta ~la mitad de la gota
-            r = esc.aguja_r_mm * s
-            y_punta = cy - alto_mm * s * 0.45
+            if esc.aguja_fondo_mm is not None:
+                y_punta = cy - esc.aguja_fondo_mm * s
+            elif contorno:
+                # se hunde hasta ~la mitad de la gota
+                y_punta = cy - alto_mm * s * 0.45
+            else:
+                y_punta = cy - 0.3 * s       # donde la deja el tope duro
             cv2.rectangle(lienzo, (int(cx + dx - r), 0),
                           (int(cx + dx + r), int(y_punta)), 0, -1)
-    elif esc.tipo == "pendiente" and contorno:
-        cy = H * 0.30 * SS                   # la aguja entra por arriba
-        y_apice = cy + alto_mm * s
-        pts = np.array([[cx + x * s, y_apice - y * s] for x, y in contorno], np.int32)
-        cv2.fillPoly(lienzo, [pts], 0, lineType=cv2.LINE_8)
-        r = esc.aguja_r_mm * s
-        cv2.rectangle(lienzo, (int(cx - r), 0), (int(cx + r), int(cy) + 2), 0, -1)
+    elif esc.tipo == "pendiente":
+        if contorno:
+            y_apice = cy + alto_mm * s
+            pts = np.array([[cx + x * s, y_apice - y * s] for x, y in contorno], np.int32)
+            cv2.fillPoly(lienzo, [pts], 0, lineType=cv2.LINE_8)
+        if esc.aguja_visible:
+            cv2.rectangle(lienzo, (int(cx - r), 0), (int(cx + r), int(cy) + 2), 0, -1)
     elif esc.aguja_visible and esc.tipo == "vacio":
-        r = esc.aguja_r_mm * s
         cv2.rectangle(lienzo, (int(cx - r), 0), (int(cx + r), int(cy - 2.0 * s)), 0, -1)
 
     if esc.sustrato:

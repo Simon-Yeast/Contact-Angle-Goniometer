@@ -579,3 +579,117 @@ lo que hace interpretable todo lo demás.
 de verificación, porque la decisión de compra está abierta y conviene poder
 comparar. Y la escala sigue sin aceptar ningún número teórico: va en
 configuración y se mide con patrón, igual que D-005 para los µL/micropaso.
+
+---
+
+## D-019 · Archivos con etiquetas, memoria USB, y los ensayos empiezan sin líquido
+
+**Fecha:** diciembre de 2026 · **Estado:** vigente
+
+Tres cambios de interfaz, y uno de ellos destapó un error de procedimiento.
+
+### 1. El ensayo B se pedía a sí mismo algo imposible
+
+Sus prerrequisitos eran «portaobjetos puesto» y **«aguja arriba y confirmada
+por el final de carrera»**, y su primer paso era dosificar 10 µL. Con la aguja
+arriba no se puede dosificar. El orden correcto es: portaobjetos y jeringa
+**abajo** como prerrequisitos, depositar la gota, y entonces subir la jeringa.
+
+Subirla es un paso del operador **a mitad del ensayo**, no antes, porque el
+carro de la jeringa es manual (contexto §6.6) y el equipo se queda esperando a
+ES_SYR_UP. Eso no cabía en el modelo de pasos, que solo distinguía «operador»
+—lista de verificación previa— de «equipo». Se añadió un tercer valor,
+`operador-en-curso`, que no entra en la lista previa pero sí se muestra en la
+secuencia, marcado como tuyo.
+
+**La gota se deposita por contacto, no se deja caer.** A 10 µL, un impacto
+desde cualquier altura la extiende y la hace oscilar, y el θ de partida del que
+cuelga todo el ensayo deja de ser el de equilibrio. La aguja baja, la gota toca
+el vidrio, y la aguja sube despacio dejándola adherida.
+
+### 2. El ensayo C recoge la gota en vez de dejarla caer dentro
+
+Pedía **quitar** el portaobjetos, «la gota tiene que colgar libre». Pero la
+gota pendiente acaba desprendiéndose, y sin nada debajo cae dentro del equipo.
+
+No hace falta quitarlo: con la jeringa arriba la punta queda decenas de
+milímetros por encima de la ranura, y el campo de la cámara mide **5,6 mm de
+alto** (1080 px a 5,21 µm/px), así que el portaobjetos no entra en la imagen ni
+la gota llega a tocarlo mientras cuelga. Ahora el prerrequisito es dejarlo
+puesto **con un pañuelo encima**, de bandeja de recogida.
+
+### 3. Los tres ensayos empiezan con la aguja puesta y sin líquido
+
+Arrancaban con la gota ya formada, lo que escondía justo el tramo que más
+condiciona la medida: cuánto líquido, a qué velocidad y cómo toca la
+superficie. Ahora hay una fase de dosificación: tres cuadros de aguja sola y
+luego el líquido saliendo.
+
+Con la aguja a 0,3 mm del vidrio el contacto es casi inmediato —una gota
+esférica de 0,359 mm de radio de base a 38° son 0,026 µL, menos de un cuadro—
+así que no se simula el tramo colgante aparte: el casquete arranca en 0,05 µL,
+el primer volumen cuya base ya cubre el diámetro de la aguja.
+
+Medido después del cambio, los tres ensayos siguen dando lo mismo: histéresis
+15,93° contra 16,00 de referencia, α de deslizamiento 26,51° contra 26,00, y
+γ = 72,91 mN/m contra 72,80 (0,15 %).
+
+### 4. Archivos: volúmenes, etiquetas y acciones
+
+Una carpeta no resuelve lo que hace un grupo de estudiantes: un ensayo
+pertenece a la vez a un líquido, a una superficie y a lo que cada quien quiera
+añadir, y quien mide el mismo líquido quiere encontrar lo que midieron los
+demás. Así que las etiquetas van **aparte** de las carpetas y se filtran varias
+a la vez, con Y.
+
+**Las etiquetas viven en el encabezado del CSV**, no en una base de datos
+aparte. Misma razón que las calibraciones (D-010): un archivo copiado a una
+memoria tiene que seguir siendo interpretable en otra máquina. En el Pi hay
+además un índice SQLite, pero es un caché reconstruible: la fuente es el
+archivo.
+
+La pantalla pasa a tener árbol de volúmenes (microSD y memoria USB con su
+nombre), carpetas propias, «Todos los ensayos», búsqueda por nombre o etiqueta,
+chips de filtro, y por archivo duplicar, copiar, mover, pegar y borrar.
+
+**Expulsar es parte de la interfaz, no del sistema operativo.** El núcleo
+guarda la escritura en caché: tirar de la memoria justo después de guardar
+pierde el archivo. Hay un botón, y hace `sync` y `udisksctl unmount`.
+
+### Lo que se comprobó contra el Pi, y no de palabra
+
+Esto se verificó ejecutando, no afirmando, porque el objetivo era no llegar al
+porte y descubrir que algo no se puede.
+
+**En Qt** (PySide6 6.12.1, plataforma `offscreen`):
+
+| Qué | Resultado |
+|---|---|
+| Icono SVG dentro de un botón de texto (`QPushButton(QIcon(...), texto)`) | Funciona. QtSvg viene con PySide6 y es LGPL. |
+| El canto y el hundido sin `transform` | Funciona: `border-bottom` para el canto y cambio de fondo para el hundido. Medido, 9599 de 9600 píxeles cambian entre los dos estados. |
+| Fila de chips con desplazamiento horizontal | Funciona con `QScrollArea` + `QHBoxLayout`. |
+| `transform`, `box-shadow`, `display`, `gap` | **Qt los rechaza explícitamente** («Unknown property»). Confirmado, no supuesto. |
+
+Dos consecuencias de la última fila: el ajuste automático de los chips a varias
+líneas no existe en QSS y hay que escribir un *flow layout* propio —el ejemplo
+de Qt son unas sesenta líneas— o quedarse con la fila desplazable, que es lo
+que hace la interfaz hoy. Y los iconos SVG no heredan el color del texto como
+en HTML: hay que generarlos ya coloreados o llevar dos versiones, normal y
+pulsado.
+
+**En Python**, `src/goniometro/almacenamiento.py` con once pruebas
+(`tests/test_almacenamiento.py`): detección de volúmenes desde `/proc/mounts`
+filtrando por `/sys/block/<disco>/removable` —un respaldo fijo montado en
+`/mnt` NO es una memoria del estudiante—, lectura de etiquetas del encabezado,
+copiar, mover, duplicar sin pisar nada, nombres válidos en FAT32, el índice
+SQLite con filtro por varias etiquetas, y expulsar.
+
+`guardar()` hace `fsync`. No es paranoia: el equipo tiene un solo cable de
+corriente, y lo que se queda en caché cuando se va la luz es el ensayo que se
+acaba de medir.
+
+**Lo que queda por comprobar en el aparato** y no se puede aquí: que una
+memoria se monte sola. En Raspberry Pi OS con escritorio lo hace el gestor de
+archivos; en un arranque en modo quiosco sin sesión de escritorio no hay quien
+lo haga, y hace falta `udisks2` con un agente de montaje o una regla de udev.
+Queda como P-07.

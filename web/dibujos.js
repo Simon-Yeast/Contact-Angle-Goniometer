@@ -124,9 +124,16 @@ class Lienzo {
     return this.add(() => {
       const x0 = this.X(xc - r), x1 = this.X(xc + r);
       const yA = this.Y(yArriba), yB = this.Y(yAbajo), W = x1 - x0;
-      /* más dientes y menos amplitud: con cuatro picos grandes parecían
-       * colmillos en vez de una rotura */
-      const amp = Math.min(W * 0.085, 2.6), n = 9;
+      /* Más dientes y menos amplitud: con cuatro picos grandes parecían
+       * colmillos en vez de una rotura.
+       *
+       * n PAR, y esto importa. El zigzag arranca en +amp y alterna, así que
+       * con n impar terminaba en −amp: el borde izquierdo quedaba abajo y el
+       * derecho arriba, con los dos lados verticales de distinta longitud y
+       * el diente del final mirando al revés que el del principio. Con n par
+       * los dos extremos caen en +amp y la rotura es un espejo exacto: el
+       * punto i y el punto n−i están siempre a la misma altura. */
+      const amp = Math.min(W * 0.085, 2.6), n = 10;
       let d = `M ${x0.toFixed(2)} ${(yA + amp).toFixed(2)} `;
       for (let i = 1; i <= n; i++)
         d += `L ${(x0 + W * i / n).toFixed(2)} ${(yA + (i % 2 ? -amp : amp)).toFixed(2)} `;
@@ -526,13 +533,21 @@ function escHome() {
   return L.svg();
 }
 
+/* Antes esta escena echaba el portaobjetos fuera con una flecha roja. Ahora
+ * se queda, con un pañuelo encima, haciendo de bandeja: la gota acaba
+ * desprendiéndose y tiene que caer en algo. El hueco vertical está MUY
+ * comprimido —en el equipo son decenas de milímetros, no dos— y por eso la
+ * bandeja no sale en la imagen de la cámara. */
 function escSinPorta() {
   const L = new Lienzo();
   const p = pendiente(10, 0.359);
   L.aguja(0, p.altoMm - 0.08, p.altoMm + 1.7, 0.359);
   L.contorno(p.contorno, AZUL);
-  L.vidrio(4.0, 0.7, 2.0, { opacidad: 0.4 });
-  L.flecha(4.0, 1.6, 5.9, 1.6, { trazo: 'var(--falla)' });
+  const yB = -2.5;
+  L.vidrio(0, yB, 2.5);
+  L.vidrio(0, yB + 0.30, 2.15, { grueso: 0.30, relleno: 'var(--papel)' });
+  L.flecha(0, -0.5, 0, yB + 0.55, { trazo: 'var(--pendiente)' });
+  L.rotulo(2.9, yB - 0.1, 'fuera del campo', { ancla: 'start' });
   return L.svg();
 }
 
@@ -662,8 +677,9 @@ const ESCENAS = {
     'El movimiento largo sí se acelera y se frena: a paso fijo el motor pierde pasos y el cero se corre sin que nadie se entere.'] },
 
   sin_porta: { dib: escSinPorta, lineas: [
-    'Retira el portaobjetos: <b>la gota tiene que colgar libre</b>.',
-    'Si hay placa debajo, la gota la toca al crecer y deja de ser una gota pendiente.'] },
+    'Deja el portaobjetos en la ranura <b>con un pañuelo encima</b>: es la bandeja de recogida.',
+    'La gota acaba desprendiéndose. Sin nada debajo cae dentro del equipo; con la bandeja cae ahí y se cambia.',
+    'Con la jeringa arriba la punta queda decenas de milímetros por encima de la ranura, y el campo de la cámara mide 5,6 mm de alto: <b>la bandeja no sale en la imagen</b> ni la gota llega a tocarla mientras cuelga.'] },
   colgar: { dib: escColgar, lineas: [
     'Se hace crecer despacio, de 4 a 12 µL, hasta cerca del desprendimiento.',
     'El método necesita que la gota sea <b>al menos tan alta como ancha</b>, y eso solo pasa cerca del final.'] },

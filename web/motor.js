@@ -185,36 +185,52 @@ function render(ctx, esc, opt, ss) {
 
   c.fillStyle = '#fff'; c.fillRect(0, 0, W * ss, H * ss);
 
+  /* Un ensayo empieza con la aguja puesta y SIN líquido, que es lo que se ve
+   * en el equipo real antes de dosificar. Así que el contorno puede no
+   * existir, y la aguja tiene que dibujarse igual: antes colgaba del bloque
+   * de la gota y en el primer cuadro no habría nada en pantalla. */
+  const hayLiquido = esc.volumenUl > 1e-4;
+  if (esc.tipo === 'pendiente') cy = H * 0.26 * ss;
+
   let cont = null, alto = 0;
-  if (esc.tipo === 'sesil') {
+  if (hayLiquido && esc.tipo === 'sesil') {
     const r = sesilAsimetrica(esc.volumenUl, esc.thetaIzq, esc.thetaDer);
     cont = r.contorno; alto = r.altoMm;
-  } else if (esc.tipo === 'pendiente') {
+  } else if (hayLiquido && esc.tipo === 'pendiente') {
     const r = pendiente(esc.volumenUl, esc.agujaR);
     cont = r.contorno; alto = r.altoMm;
-    cy = H * 0.26 * ss;
   }
 
   c.fillStyle = '#000';
   const dx = (esc.desplazamientoMm || 0) * pxmm;
-  if (cont && esc.tipo === 'sesil') {
-    c.beginPath();
-    c.moveTo(cx + cont[0] * pxmm + dx, cy - cont[1] * pxmm);
-    for (let i = 1; i < cont.length / 2; i++)
-      c.lineTo(cx + cont[2 * i] * pxmm + dx, cy - cont[2 * i + 1] * pxmm);
-    c.closePath(); c.fill();
-    if (esc.agujaDentro) {
-      const rr = esc.agujaR * pxmm;
-      c.fillRect(cx + dx - rr, 0, 2 * rr, cy - alto * pxmm * 0.45);
+  const rr = esc.agujaR * pxmm;
+  if (esc.tipo === 'sesil') {
+    if (cont) {
+      c.beginPath();
+      c.moveTo(cx + cont[0] * pxmm + dx, cy - cont[1] * pxmm);
+      for (let i = 1; i < cont.length / 2; i++)
+        c.lineTo(cx + cont[2 * i] * pxmm + dx, cy - cont[2 * i + 1] * pxmm);
+      c.closePath(); c.fill();
     }
-  } else if (cont) {
-    const yap = cy + alto * pxmm;
-    c.beginPath();
-    c.moveTo(cx + cont[0] * pxmm, yap - cont[1] * pxmm);
-    for (let i = 1; i < cont.length / 2; i++)
-      c.lineTo(cx + cont[2 * i] * pxmm, yap - cont[2 * i + 1] * pxmm);
-    c.closePath(); c.fill();
-    const rr = esc.agujaR * pxmm;
+    if (esc.agujaDentro) {
+      /* agujaFondoMm, cuando viene, manda: es la altura de la punta sobre el
+       * vidrio, y con ella se anima el retiro de la aguja con la gota ya
+       * depositada. Sin ella, con gota la aguja se hunde en el 55 % superior
+       * y sin gota se queda donde la deja el tope duro, a 0,3 mm. */
+      const fondo = esc.agujaFondoMm != null
+        ? cy - esc.agujaFondoMm * pxmm
+        : (cont ? cy - alto * pxmm * 0.45 : cy - 0.3 * pxmm);
+      c.fillRect(cx + dx - rr, 0, 2 * rr, fondo);
+    }
+  } else {
+    if (cont) {
+      const yap = cy + alto * pxmm;
+      c.beginPath();
+      c.moveTo(cx + cont[0] * pxmm, yap - cont[1] * pxmm);
+      for (let i = 1; i < cont.length / 2; i++)
+        c.lineTo(cx + cont[2 * i] * pxmm, yap - cont[2 * i + 1] * pxmm);
+      c.closePath(); c.fill();
+    }
     c.fillRect(cx - rr, 0, 2 * rr, cy + 2);
   }
   if (esc.sustrato) { c.fillStyle = '#282828'; c.fillRect(0, cy, W * ss, H * ss - cy); }

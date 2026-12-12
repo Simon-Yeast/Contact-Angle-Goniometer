@@ -150,6 +150,11 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
   padding:0;font-size:var(--t-xl);line-height:1}
 #pantalla .btn.icono svg{width:52%;height:52%;fill:none;stroke:currentColor;
   stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+#pantalla .tuyo{font-style:normal;color:var(--pendiente-hondo);font-weight:var(--w-medio)}
+/* Un glifo DENTRO de un boton de texto. Va en em para que crezca con la
+   letra del boton, y flex:none para que no lo encoja el texto de al lado. */
+.btn .glifo{width:1.2em;height:1.2em;flex:none;fill:none;stroke:currentColor;
+  stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 #pantalla .btn:disabled{box-shadow:0 3px 0 var(--canto-c)}
 #pantalla .marca{width:var(--marca-a);height:var(--marca-h);font-size:var(--t-s)}
 #pantalla .insignia{min-height:var(--marca-h);padding:0 var(--e-3) 0 var(--e-1);
@@ -339,13 +344,59 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .btn.tecla.ancha{flex:1.6} .btn.tecla.espacio{flex:5;font-size:var(--t-s);
   color:var(--tinta-suave)}
 
+/* ---- explorador: filtros, arbol de volumenes, etiquetas y acciones ---- */
+.axfiltros{display:flex;align-items:center;gap:var(--e-2);padding:var(--e-2) 0;
+  flex:none;min-width:0}
+.axfiltros .buscar{flex:0 0 30%;justify-content:flex-start}
+#axBuscaTexto{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#axBuscaTexto.vacio{color:var(--tinta-tenue);font-weight:var(--w-normal)}
+.chips{flex:1;min-width:0;display:flex;gap:var(--e-2);overflow-x:auto;padding-bottom:2px}
+/* Los chips son filtros, no mandos principales: se quedan por debajo del
+   toque minimo a proposito, porque a 9,2 mm cada uno la fila de filtros se
+   comia un tercio de la pantalla. Siguen midiendo mas de 7 mm de alto. */
+.chip{flex:none;border:0;cursor:pointer;font-family:var(--letra);font-size:var(--t-s);
+  min-height:calc(var(--toque-min) * .78);padding:0 var(--e-3);border-radius:var(--r-pildora);
+  background:var(--nube);color:var(--tinta-suave);display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--info-nube);color:var(--info-hondo);
+  box-shadow:inset 0 0 0 2px var(--info)}
+.chip i{font-style:normal;color:var(--tinta-tenue);font-size:calc(var(--t-s) * .88)}
+.chip.mas{background:transparent;box-shadow:inset 0 0 0 2px var(--nube);color:var(--tinta-tenue)}
+.volumen{display:flex;align-items:center;gap:8px;padding:var(--e-3) var(--e-2) var(--e-1);
+  font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;
+  color:var(--tinta-suave);font-weight:var(--w-medio);line-height:1.55}
+.volumen .eti{background:var(--ok-nube);color:var(--ok-hondo);border-radius:var(--r-pildora);
+  padding:1px 7px;letter-spacing:0;text-transform:none;margin-left:8px}
+.item.sangria{margin-left:var(--e-3)}
+#axCuerpo .col{display:flex;flex-direction:column;min-height:0;gap:var(--e-1)}
+.rutabar{flex:none;min-width:0;font-size:var(--t-xs);color:var(--tinta-tenue);
+  text-transform:uppercase;letter-spacing:.05em;padding:0 var(--e-2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Una linea por fila en el arbol y en la lista: con dos, los nombres largos
+   de carpeta partian y la fila crecia hasta cortar la de arriba. */
+#axArbol .tx b,#axArbol .tx span,#axLista .tx b,#axLista .tx span{
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.volumen{white-space:nowrap;overflow:visible;display:flex;align-items:center;
+  min-height:calc(var(--toque-min) * .85)}
+.volumen .nom{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.volumen .expulsar{min-height:var(--toque-min);padding:0 var(--e-2);font-size:var(--t-xs);
+  letter-spacing:0;text-transform:none}
+#axDetalle .etiquetas{display:flex;flex-wrap:wrap;gap:var(--e-2);background:none;padding:0}
+/* Las dos etiquetas van en una fila: apiladas, los cuatro campos del paso 2
+   sumaban mas de 600 px y empujaban Atras y Guardar fuera del panel. */
+.pareja{display:grid;grid-template-columns:1fr 1fr;gap:var(--e-3)}
+.pie.acciones{gap:var(--e-2);flex-wrap:nowrap}
+.pie.acciones .btn{padding:0 var(--e-3)}
 #axCuerpo{flex:1;min-height:0;display:grid;grid-template-columns:24% 36% 1fr;
   gap:var(--e-3);padding-top:var(--e-3)}
 #axDetalle{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:var(--e-2)}
-#axDetalle>div{background:var(--superficie);border-radius:var(--r-m);padding:var(--e-2) var(--e-3);
+#axDetalle>div{background:var(--superficie);border-radius:var(--r-m);padding:var(--e-1) var(--e-3);
   box-shadow:var(--s-1)}
-#axDetalle b{display:block;font-family:var(--cifras);font-size:var(--t-l);
+/* Mas chico que en la pantalla de resultado a proposito: aqui estas
+   repasando un archivo, no leyendo la medida recien hecha desde lejos, y a
+   tamaño de resultado las tres cifras empujaban las etiquetas fuera. */
+#axDetalle b{display:block;font-family:var(--cifras);font-size:var(--t-m);
   font-weight:var(--w-cifra)}
+#axDetalle>div.etiquetas{background:none;box-shadow:none;padding:var(--e-1) 0}
 #axDetalle span{font-size:var(--t-xs);color:var(--tinta-suave)}
 #axDetalle pre{margin:0;font-family:var(--cifras);font-size:calc(var(--t-xs) * .88);
   color:var(--tinta-suave);background:var(--campo);border-radius:var(--r-m);
@@ -398,6 +449,9 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
     <span style="color:var(--tinta-tenue);font-size:14px">Escala</span>
     <button class="btn" id="opUsb">1080p · 5,21 µm/px</button>
     <button class="btn secundario" id="opBaja">640 px · 15,6 µm/px</button>
+    <span style="color:var(--tinta-tenue);font-size:14px;margin-left:18px">Memoria USB</span>
+    <button class="btn secundario" id="axUsbConectar">Conectar</button>
+    <button class="btn secundario" id="axUsbQuitar">Expulsar</button>
     <span style="color:var(--tinta-tenue);font-size:14px;margin-left:8px">Velocidad</span>
     <button class="btn secundario" id="vel1">1&times;</button>
     <button class="btn secundario" id="vel3">3&times;</button>
@@ -412,7 +466,7 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
     <h2 id="barTitulo">Goniómetro de ángulo de contacto<small id="barSub">listo</small></h2>
     <div class="crece"></div>
     <span id="barEstado"></span>
-    <button class="btn secundario icono" id="barArchivos" data-accion="barArchivos" aria-label="Ensayos guardados"><svg viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/></svg></button>
+    <button class="btn secundario icono" id="barArchivos" data-accion="barArchivos" aria-label="Ensayos guardados"><svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v6.5A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg></button>
     <button class="btn secundario icono" id="barAyuda" aria-label="Ayuda">?</button>
   </div>
 
@@ -430,7 +484,7 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
     <div class="pie">
       <span class="cuenta" id="prepCuenta"></span>
       <div class="crece"></div>
-      <button class="btn texto compacto" id="prepVolver">Volver</button>
+      <button class="btn texto compacto" id="prepVolver"><svg class="glifo" viewBox="0 0 24 24"><path d="M19.5 12h-14"/><path d="M11.5 5.5 5 12l6.5 6.5"/></svg>Volver</button>
       <button class="btn grande" id="prepIniciar" disabled>Comenzar</button>
     </div>
   </section>
@@ -470,7 +524,7 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
         <div class="fila" style="gap:var(--e-3);flex:none">
           <button class="btn" id="finGuardar" data-accion="finGuardar">Guardar</button>
           <button class="btn secundario" id="finRepetir">Repetir</button>
-          <button class="btn secundario" id="finInicio">Al inicio</button>
+          <button class="btn secundario" id="finInicio"><svg class="glifo" viewBox="0 0 24 24"><path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M6 10.2V19.5h12V10.2"/></svg>Menú principal</button>
         </div>
       </div>
     </div>
@@ -503,6 +557,16 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
         <button class="btn secundario nombre" data-accion="gdNombre">
           <span id="gdNombre"></span><span class="ext">.csv</span></button>
       </div>
+      <div class="pareja">
+        <div class="campo pulsable">
+          <div class="rotulo">Líquido</div>
+          <button class="btn secundario nombre" data-accion="gdLiquido"><span id="gdLiquido"></span></button>
+        </div>
+        <div class="campo pulsable">
+          <div class="rotulo">Superficie</div>
+          <button class="btn secundario nombre" data-accion="gdSuperficie"><span id="gdSuperficie"></span></button>
+        </div>
+      </div>
       <div class="crece"></div>
       <div class="pie">
         <button class="btn secundario compacto" data-accion="gdAtras">Atrás</button>
@@ -520,14 +584,28 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
       <button class="btn secundario icono" data-accion="axCerrar" aria-label="Cerrar">
         <span class="equis"></span></button>
     </div>
-    <div id="axCuerpo">
-      <div class="lista angosta" id="axCarpetas"></div>
-      <div class="lista" id="axLista"></div>
-      <div id="axDetalle"></div>
+    <div class="axfiltros">
+      <button class="btn secundario compacto buscar" data-accion="axBuscar">
+        <svg class="glifo" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/>
+        <path d="M15.4 15.4 20.5 20.5"/></svg><span id="axBuscaTexto"></span></button>
+      <div class="chips" id="axChips"></div>
+      <button class="btn texto compacto" id="axLimpiar" data-accion="axLimpiar" hidden>Limpiar</button>
     </div>
-    <div class="pie">
-      <span class="pista">En el equipo esto se escribe en la microSD como archivos .csv</span>
+    <div id="axCuerpo">
+      <div class="lista angosta" id="axArbol"></div>
+      <div class="col">
+        <div class="rutabar"><span id="axRuta"></span></div>
+        <div class="lista" id="axLista"></div>
+      </div>
+      <div class="lista" id="axDetalle"></div>
+    </div>
+    <div class="pie acciones">
+      <button class="btn secundario compacto" id="axNueva" data-accion="axNueva">Nueva carpeta</button>
       <div class="crece"></div>
+      <button class="btn secundario compacto" id="axDuplicar" data-accion="axDuplicar">Duplicar</button>
+      <button class="btn secundario compacto" id="axCopiar" data-accion="axCopiar">Copiar</button>
+      <button class="btn secundario compacto" id="axMover" data-accion="axMover">Mover</button>
+      <button class="btn secundario compacto" id="axPegar" data-accion="axPegar">Pegar</button>
       <button class="btn peligro sostener compacto" id="axBorrar" data-accion="axBorrar">
         Mantener para borrar</button>
     </div>

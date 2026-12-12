@@ -19,6 +19,19 @@
 
 const dec2 = (v, d) => v.toFixed(d).replace('.', ',');
 
+/* Los tres ensayos empiezan con la aguja puesta y sin líquido, y dosifican
+ * en pantalla. No es decoración: en el equipo real lo primero que se ve es la
+ * aguja sola, y arrancar con la gota ya formada escondía justo el tramo que
+ * más condiciona la medida —cuánto líquido, a qué velocidad y cómo toca la
+ * superficie—, que es lo que el operador tiene que poder vigilar.
+ *
+ * V_CONTACTO: con la aguja a 0,3 mm del vidrio, el líquido que asoma toca la
+ * superficie casi enseguida. Una gota esférica de 0,359 mm de radio de base a
+ * 38° son 0,026 µL, así que el tramo colgante dura menos de un cuadro y no
+ * merece simularse aparte: se arranca el casquete en 0,05 µL, que es el
+ * primer volumen cuya base ya cubre el diámetro de la aguja. */
+const V_CONTACTO = 0.05;
+
 function Ensayo() {}
 Ensayo.prototype.estado = function (t) {
   if (!this._cache) this._cache = {};
@@ -32,12 +45,13 @@ const ENSAYO_A = Object.assign(new Ensayo(), {
   nombre: 'Avance y retroceso',
   pregunta: '¿Qué tan bien moja este líquido esta superficie?',
   resultado: 'Ángulo de avance (θ<sub>A</sub>), de retroceso (θ<sub>R</sub>) e histéresis',
-  duracion: 120,
+  duracion: 136,
+  DOSIS: 16,
   THETA_A: 38.0,
   THETA_R: 22.0,
   V_INICIAL: 3.0,
   V_MAX: 12.0,
-  pide: ['Portaobjetos puesto', 'Aguja abajo, a 0,3 mm del vidrio'],
+  pide: ['Portaobjetos limpio en la ranura', 'Jeringa abajo, aguja a 0,3 mm del vidrio'],
   pasos: [
     { titulo: 'Portaobjetos nuevo', detalle: 'En la ranura mecanizada, hasta el tope.',
       quien: 'operador', grafico: 'porta', bloqueante: true },
@@ -56,7 +70,22 @@ const ENSAYO_A = Object.assign(new Ensayo(), {
   ],
 
   calcular: function (t) {
-    const n = this.duracion, mitad = Math.floor(n / 2);
+    if (t < this.DOSIS) {
+      /* Tres cuadros de aguja sola y luego el casquete creciendo. θ se queda
+       * en θ_A porque al dosificar la línea de contacto avanza: es el mismo
+       * ángulo de avance, solo que todavía no se promedia. */
+      const u = Math.max(0, t - 3) / (this.DOSIS - 3);
+      const v = t < 3 ? 0 : V_CONTACTO + (this.V_INICIAL - V_CONTACTO) * u;
+      return {
+        escena: { tipo: 'sesil', volumenUl: v, thetaIzq: this.THETA_A, thetaDer: this.THETA_A,
+                  agujaDentro: true, agujaVisible: true, baseRel: 0.80,
+                  desplazamientoMm: 0, sustrato: true, agujaR: 0.359 },
+        thetaIzq: this.THETA_A, thetaDer: this.THETA_A, volumenUl: v,
+        inclinacionDeg: 0, fase: 'dosificando', evento: t === 3 ? 'sale' : ''
+      };
+    }
+    t -= this.DOSIS;
+    const n = this.duracion - this.DOSIS, mitad = Math.floor(n / 2);
     let v, th, fase, ev = '';
     if (t <= mitad) {
       const u = Math.min(t, mitad) / mitad;
@@ -116,17 +145,27 @@ const ENSAYO_B = Object.assign(new Ensayo(), {
   nombre: 'Ángulo de deslizamiento (α)',
   pregunta: '¿Se escurre el líquido de esta superficie?',
   resultado: 'Ángulo de deslizamiento (α) al que la gota se escurre',
-  duracion: 110,
+  duracion: 138,
+  DOSIS: 16,
+  RETIRO: 12,
   VOLUMEN: 10.0,
   THETA_0: 32.0,
   ALPHA_DESLIZA: 26.0,
   INCREMENTO: 0.2625,
-  pide: ['Portaobjetos puesto', 'Aguja arriba y confirmada por el final de carrera'],
+  /* Pedía «aguja arriba» ANTES de empezar, y el primer paso del ensayo es
+   * dosificar 10 µL: con la aguja arriba no se puede. La aguja sube a mitad
+   * del ensayo, una vez depositada la gota, y es el operador quien la sube
+   * porque el carro de la jeringa es manual (contexto §6.6). */
+  pide: ['Portaobjetos limpio en la ranura', 'Jeringa abajo, aguja a 0,3 mm del vidrio'],
   pasos: [
-    { titulo: 'Volumen fijo', detalle: '10 µL. El volumen es parte del resultado, no un detalle de montaje.',
+    { titulo: 'Portaobjetos nuevo', detalle: 'En la ranura mecanizada, hasta el tope.',
+      quien: 'operador', grafico: 'porta', bloqueante: true },
+    { titulo: 'Bajar la jeringa', detalle: 'Aguja a 0,3 mm del vidrio, contra el tope duro. Hace falta abajo para depositar la gota.',
+      quien: 'operador', grafico: 'aguja_abajo', bloqueante: true },
+    { titulo: 'Depositar 10 µL', detalle: 'El volumen es parte del resultado, no un detalle de montaje. La gota toca el vidrio y se queda adherida.',
       quien: 'equipo', grafico: 'volumen_fijo' },
-    { titulo: 'Retirar la aguja', detalle: 'Por completo, y confirmarlo con el final de carrera.',
-      quien: 'operador', grafico: 'aguja_arriba', bloqueante: true },
+    { titulo: 'Subir la jeringa', detalle: 'Despacio y con la gota puesta. El equipo espera a ES_SYR_UP: sin esa confirmación no inclina.',
+      quien: 'operador-en-curso', grafico: 'aguja_arriba' },
     { titulo: 'Inclinar', detalle: '7 micropasos por incremento. Esperar estabilidad y capturar en cada uno.',
       quien: 'equipo', grafico: 'inclinar' },
     { titulo: 'Detectar el deslizamiento', detalle: 'Cuando el centroide de la base se mueve más del umbral.',
@@ -136,6 +175,36 @@ const ENSAYO_B = Object.assign(new Ensayo(), {
   ],
 
   calcular: function (t) {
+    const base = {
+      tipo: 'sesil', volumenUl: this.VOLUMEN, thetaIzq: this.THETA_0, thetaDer: this.THETA_0,
+      agujaVisible: true, baseRel: 0.80, desplazamientoMm: 0, sustrato: true, agujaR: 0.359
+    };
+    if (t < this.DOSIS) {
+      const u = Math.max(0, t - 3) / (this.DOSIS - 3);
+      const v = t < 3 ? 0 : V_CONTACTO + (this.VOLUMEN - V_CONTACTO) * u;
+      return {
+        escena: Object.assign({}, base, { volumenUl: v, agujaDentro: true }),
+        thetaIzq: this.THETA_0, thetaDer: this.THETA_0, volumenUl: v,
+        inclinacionDeg: 0, fase: 'dosificando', evento: t === 3 ? 'sale' : ''
+      };
+    }
+    if (t < this.DOSIS + this.RETIRO) {
+      /* La aguja sube con la gota ya depositada y adherida al vidrio. No se
+       * deja caer: a 10 µL, un impacto desde cualquier altura la extiende y
+       * la hace oscilar, y entonces el θ de partida del que cuelga todo el
+       * ensayo no es el de equilibrio. Por eso se deposita por contacto y se
+       * retira despacio, que es además lo que hace cualquier goniómetro. */
+      const u = (t - this.DOSIS) / this.RETIRO;
+      const alto = sesil(this.VOLUMEN, this.THETA_0).altoMm;
+      return {
+        escena: Object.assign({}, base, { agujaDentro: true,
+                  agujaFondoMm: alto * 0.45 + (9.0 - alto * 0.45) * u * u }),
+        thetaIzq: this.THETA_0, thetaDer: this.THETA_0, volumenUl: this.VOLUMEN,
+        inclinacionDeg: 0, fase: 'retirando',
+        evento: t === this.DOSIS + this.RETIRO - 1 ? 'aguja_fuera' : ''
+      };
+    }
+    t -= this.DOSIS + this.RETIRO;
     const alpha = Math.min(t * this.INCREMENTO, this.ALPHA_DESLIZA + 3 * this.INCREMENTO);
     const desliza = alpha >= this.ALPHA_DESLIZA;
     const k = alpha / this.ALPHA_DESLIZA;
@@ -180,14 +249,23 @@ const ENSAYO_C = Object.assign(new Ensayo(), {
   nombre: 'Tensión superficial',
   pregunta: '¿Cuánto vale γ de este líquido?',
   resultado: 'Tensión superficial (γ) en mN/m',
-  duracion: 90,
+  duracion: 102,
+  DOSIS: 12,
   V_MIN: 4.0,
   V_MAX: 12.0,
   R_AGUJA: 0.359,
-  pide: ['Sin portaobjetos: la gota tiene que colgar libre', 'Aguja arriba'],
+  /* Antes pedía quitar el portaobjetos. No hace falta y era peor: la gota
+   * acaba desprendiéndose, y sin nada debajo cae dentro del equipo. Con la
+   * jeringa arriba la punta queda decenas de milímetros por encima de la
+   * ranura, y el campo de la cámara mide 5,6 mm de alto, así que la bandeja
+   * de recogida no entra en la imagen ni estorba a la gota. */
+  pide: ['Portaobjetos con un pañuelo encima, de bandeja de recogida',
+         'Jeringa arriba, confirmada por ES_SYR_UP'],
   pasos: [
-    { titulo: 'Sin portaobjetos', detalle: 'La gota cuelga libre. Si hay placa, retirarla.',
+    { titulo: 'Bandeja de recogida', detalle: 'Portaobjetos en la ranura con un pañuelo encima. La gota se desprende al final y tiene que caer ahí, no dentro del equipo.',
       quien: 'operador', grafico: 'sin_porta', bloqueante: true },
+    { titulo: 'Subir la jeringa', detalle: 'Hasta ES_SYR_UP. Así la gota cuelga libre y la bandeja queda fuera del campo.',
+      quien: 'operador', grafico: 'aguja_arriba', bloqueante: true },
     { titulo: 'Formar la gota', detalle: 'Crecer despacio hasta cerca del desprendimiento.',
       quien: 'equipo', grafico: 'colgar' },
     { titulo: 'Medir de y ds', detalle: 'Diámetro ecuatorial, y diámetro a esa misma distancia del ápice.',
@@ -199,15 +277,24 @@ const ENSAYO_C = Object.assign(new Ensayo(), {
   ],
 
   calcular: function (t) {
-    const u = Math.min(t / this.duracion, 1.0);
-    const v = this.V_MIN + (this.V_MAX - this.V_MIN) * u;
-    const p = pendiente(v, this.R_AGUJA);
+    /* Aquí la aguja empieza sola de verdad: la gota pendiente se forma desde
+     * cero, no desde los 4 µL en los que el método empieza a tener algo que
+     * medir. Esos primeros cuadros no dan γ —la gota aún no es tan alta como
+     * ancha— y el resumen ya los descarta por eso. */
+    const u = Math.max(0, t - this.DOSIS) / (this.duracion - this.DOSIS);
+    const v = t < 3 ? 0
+      : t < this.DOSIS ? V_CONTACTO + (this.V_MIN - V_CONTACTO) * ((t - 3) / (this.DOSIS - 3))
+      : this.V_MIN + (this.V_MAX - this.V_MIN) * Math.min(u, 1.0);
+    /* Sin líquido no hay forma que integrar: Young–Laplace no tiene solución
+     * para volumen cero y devolvería NaN en de, ds y S. */
+    const p = v > 1e-4 ? pendiente(v, this.R_AGUJA) : { de: 0, ds: 0, S: 0 };
     return {
       escena: { tipo: 'pendiente', volumenUl: v, agujaR: this.R_AGUJA,
                 sustrato: false, baseRel: 0.92, agujaVisible: true,
                 agujaDentro: false, thetaIzq: 0, thetaDer: 0, desplazamientoMm: 0 },
       thetaIzq: 0, thetaDer: 0, volumenUl: v, inclinacionDeg: 0,
-      fase: 'colgando', evento: '', de: p.de, ds: p.ds, S: p.S
+      fase: t < this.DOSIS ? 'dosificando' : 'colgando',
+      evento: t === 3 ? 'sale' : '', de: p.de, ds: p.ds, S: p.S
     };
   },
 

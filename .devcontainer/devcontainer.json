@@ -11,9 +11,12 @@
       "vncPort": "5901"
     }
   },
-  "forwardPorts": [6080],
+  // 8000 sirve la interfaz HTML, que es la que se usa hoy. 6080 es el
+  // escritorio, y solo hace falta para la version Qt.
+  "forwardPorts": [8000, 6080],
   "portsAttributes": {
-    "6080": { "label": "Escritorio (noVNC)", "onAutoForward": "notify" }
+    "8000": { "label": "8000 · Interfaz HTML", "onAutoForward": "openPreview" },
+    "6080": { "label": "6080 · Escritorio (noVNC, solo para Qt)", "onAutoForward": "notify" }
   },
 
   // Qt necesita estas bibliotecas del sistema; sin ellas el plugin xcb no carga

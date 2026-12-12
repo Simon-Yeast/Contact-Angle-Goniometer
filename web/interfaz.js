@@ -107,6 +107,11 @@ function guardar() {
 const SOSTENER_MS = 1200;
 let activo = null, fuera = false, reloj = null;
 
+/* Lo pulsable no es solo `.btn`: las filas de una lista también lo son, y
+ * antes el despachador solo miraba `.btn`, así que tocar un ensayo guardado
+ * no hacía nada. */
+const PULSABLE = '.btn,[data-accion]';
+
 const dentro = (el, x, y) => {
   const r = el.getBoundingClientRect();
   return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8;
@@ -114,7 +119,7 @@ const dentro = (el, x, y) => {
 
 function montarPulsacion() {
   addEventListener('pointerdown', e => {
-    const b = e.target.closest('.btn');
+    const b = e.target.closest(PULSABLE);
     if (!b || b.disabled) return;
     activo = b; fuera = false; b.classList.add('hundido');
     try { b.setPointerCapture(e.pointerId); } catch (_) {}
@@ -152,8 +157,8 @@ function montarPulsacion() {
   };
   addEventListener('pointerup', e => soltar(e, false));
   addEventListener('pointercancel', e => soltar(e, true));
-  addEventListener('click', e => {           /* teclado */
-    const b = e.target.closest('.btn');
+  addEventListener('click', e => {           /* teclado físico, si lo hubiera */
+    const b = e.target.closest(PULSABLE);
     if (b && e.detail === 0 && !b.disabled) hacer(b);
   });
 }
@@ -255,6 +260,8 @@ function ver(id) {
   for (const v of document.querySelectorAll('#pantalla .vista')) v.classList.toggle('on', v.id === id);
 }
 function barra(titulo, sub, estado) {
+  $('logo').classList.remove('on');
+  $('barArchivos').style.display = 'none';
   $('barTitulo').firstChild.textContent = titulo;
   $('barSub').textContent = sub || '';
   $('barEstado').innerHTML = estado || '';
@@ -285,9 +292,12 @@ function montarInicio() {
       `<button class="btn" data-accion="elegir" data-k="${k}">Comenzar ensayo ${k}</button>`;
     c.appendChild(d);
   }
+  /* Sin insignia de estado aquí: «Listo» no informaba de nada, no había
+   * ningún otro valor que pudiera tomar. */
   barra('Goniómetro de ángulo de contacto',
-    'agua destilada · 20 °C · ' + OPTICAS[app.optica].nombre,
-    insignia('ok', 'Listo', 'ok'));
+    'agua destilada · 20 °C · ' + OPTICAS[app.optica].nombre, '');
+  $('logo').classList.add('on');
+  $('barArchivos').style.display = '';
   ver('vInicio');
 }
 
@@ -370,15 +380,18 @@ const PANELES = {
     /* Un solo titular: α ES el resultado del ensayo B. Dos cifras grandes al
      * lado no caben —«23,8 · 41,0°» son doce glifos— y partirlas en dos
      * líneas rompe la tarjeta. */
-    principal: s => [['Inclinación de la platina', dec(s.inclinacionDeg, 3) + '°']],
+    principal: s => [['Inclinación de la platina (α)', dec(s.inclinacionDeg, 3) + '°']],
+    /* Seis datos y no ocho: con ocho, la última fila se salía por debajo y
+     * se comía el aviso. Y con sus nombres de la literatura: al inclinar, el
+     * lado de aguas abajo AVANZA y el de aguas arriba RETROCEDE. En el
+     * ensayo A, que es simétrico, sí son izquierda y derecha, porque ahí los
+     * dos miden lo mismo y su diferencia es la comprobación. */
     segundos: [
-      ['θ izquierda', (s, m) => m && m.valido ? dec(m.thetaIzq, 2) + '°' : null],
-      ['θ derecha', (s, m) => m && m.valido ? dec(m.thetaDer, 2) + '°' : null],
+      ['Avance (θ<sub>A</sub>)', (s, m) => m && m.valido ? dec(m.thetaIzq, 2) + '°' : null],
+      ['Retroceso (θ<sub>R</sub>)', (s, m) => m && m.valido ? dec(m.thetaDer, 2) + '°' : null],
       ['Asimetría', (s, m) => m && m.valido ? dec(m.asimetria, 2) + '°' : null],
       ['Micropasos', s => String(Math.round(s.inclinacionDeg / 0.0375))],
-      ['Ancho de base', (s, m) => m && m.valido ? dec(m.baseMm, 3) + ' mm' : null],
       ['Residuo', (s, m) => m && m.valido ? dec(m.rms, 3) + ' px' : null],
-      ['Volumen', s => dec(s.volumenUl, 1) + ' µL'],
       ['Medido − real', (s, m) => m && m.valido
         ? [dec(Math.max(Math.abs(m.thetaIzq - s.thetaIzq),
                         Math.abs(m.thetaDer - s.thetaDer)), 2) + '° máx',
@@ -388,11 +401,11 @@ const PANELES = {
   },
   C: {
     principal: (s, m) => [
-      ['γ medida', m && m.valido && m.gamma ? dec(m.gamma * 1000, 2) + ' mN/m' : '—'],
-      ['Factor S = ds/de', m && m.valido ? dec(m.S, 4) : '—']],
+      ['Tensión superficial (γ)', m && m.valido && m.gamma ? dec(m.gamma * 1000, 2) + ' mN/m' : '—'],
+      ['Factor de forma (S)', m && m.valido ? dec(m.S, 4) : '—']],
     segundos: [
-      ['Diámetro de', (s, m) => m && m.valido ? dec(m.de, 3) + ' mm' : null],
-      ['Diámetro ds', (s, m) => m && m.valido ? dec(m.ds, 3) + ' mm' : null],
+      ['Diámetro d<sub>e</sub>', (s, m) => m && m.valido ? dec(m.de, 3) + ' mm' : null],
+      ['Diámetro d<sub>s</sub>', (s, m) => m && m.valido ? dec(m.ds, 3) + ' mm' : null],
       ['Volumen', s => dec(s.volumenUl, 2) + ' µL'],
       ['Alto ÷ ancho', (s, m) => m && m.altoPx && m.dePx
         ? [dec(m.altoPx / m.dePx, 2), m.altoPx / m.dePx < 1] : null],
@@ -438,7 +451,7 @@ function montarCurso() {
 
 /* text-transform no sabe de notación y convertía la γ en Γ, que es otra
  * cosa. Las griegas se marcan para que se queden como están. */
-const griego = t => t.replace(/[γθαµ]/g, m => `<span class="lit">${m}</span>`);
+const griego = t => t.replace(/[γθαµΔ]/g, m => `<span class="lit">${m}</span>`);
 
 function arrancar() {
   const e = app.ensayo;
@@ -466,12 +479,14 @@ function cuadro() {
     m = medirPendiente(r.im, opt.umPx, app.gammaPrevio);
     if (m.valido && m.gamma > 0) app.gammaPrevio = m.gamma;
     app.muestras.push({ fase: st.fase, S: m.valido ? m.S : 0, de: m.valido ? m.de : 0,
-                        gamma: m.valido ? m.gamma : 0 });
+                        ds: m.valido ? m.ds : 0, gamma: m.valido ? m.gamma : 0,
+                        altoPx: m.altoPx, dePx: m.dePx, volumenUl: st.volumenUl });
   } else {
     m = medir(r.im, opt.umPx);
     if (m.valido) app.muestras.push({ fase: st.fase, theta: 0.5 * (m.thetaIzq + m.thetaDer),
       thetaIzq: m.thetaIzq, thetaDer: m.thetaDer, alpha: st.inclinacionDeg,
-      vIzq: st.thetaIzq, vDer: st.thetaDer });
+      vIzq: st.thetaIzq, vDer: st.thetaDer, asimetria: m.asimetria,
+      baseMm: m.baseMm, altoMm: m.altoMm, rms: m.rms, volumenUl: st.volumenUl });
   }
 
   const v = ventana(m, opt, e.clave);
@@ -589,8 +604,10 @@ function curva(ms, clave) {
   if (clave === 'C') {
     series.push({ c: 'var(--acento-hondo)', p: ms.map((m, i) => [i, m.gamma * 1000]) });
   } else if (clave === 'B') {
-    series.push({ c: 'var(--acento-hondo)', p: ms.map(m => [m.alpha, m.thetaDer]) });
-    series.push({ c: 'var(--info)', p: ms.map(m => [m.alpha, m.thetaIzq]) });
+    series.push({ c: 'var(--info)', n: 'avance (θ<sub>A</sub>)',
+                  p: ms.map(m => [m.alpha, m.thetaIzq]) });
+    series.push({ c: 'var(--acento-hondo)', n: 'retroceso (θ<sub>R</sub>)',
+                  p: ms.map(m => [m.alpha, m.thetaDer]) });
   } else {
     series.push({ c: 'var(--acento-hondo)', p: ms.map((m, i) => [i, m.theta]) });
   }
@@ -604,7 +621,10 @@ function curva(ms, clave) {
   }
   const m = (y1 - y0) * 0.12 || 1;
   y0 -= m; y1 += m;
-  const W = 520, H = 150, pad = 30;
+  /* pad 56 y no 30: el rótulo va anclado por la derecha a pad−6, y con
+   * 30 un valor de cinco caracteres se salía del viewBox y se veía «3,2°»
+   * donde decía «23,2°». */
+  const W = 860, H = 150, pad = 56;
   const X = x => pad + (x - x0) / (x1 - x0 || 1) * (W - pad - 8);
   const Y = y => H - 22 - (y - y0) / (y1 - y0 || 1) * (H - 34);
   const eje = (v, t) => `<line x1="${pad}" y1="${Y(v).toFixed(1)}" x2="${W - 8}" ` +
@@ -617,9 +637,14 @@ function curva(ms, clave) {
     series.map(s => `<polyline fill="none" stroke="${s.c}" stroke-width="2.6"` +
       ` stroke-linejoin="round" stroke-linecap="round" points="` +
       s.p.map(([x, y]) => X(x).toFixed(1) + ',' + Y(y).toFixed(1)).join(' ') + '"/>').join('') +
-    `<text x="${W - 8}" y="${H - 4}" text-anchor="end" font-size="11"` +
+    series.filter(s => s.n).map((s, i) =>
+      `<line x1="${pad + i * 190}" y1="13" x2="${pad + 26 + i * 190}" y2="13"` +
+      ` stroke="${s.c}" stroke-width="3" stroke-linecap="round"/>` +
+      `<text x="${pad + 33 + i * 190}" y="17" font-size="12" font-family="var(--letra)"` +
+      ` fill="var(--tinta-suave)">${s.n}</text>`).join('') +
+    `<text x="${W - 8}" y="${H - 4}" text-anchor="end" font-size="12"` +
     ` font-family="var(--letra)" fill="var(--tinta-tenue)">` +
-    (clave === 'B' ? 'inclinación →' : 'captura →') + '</text></svg>';
+    (clave === 'B' ? 'inclinación de la platina →' : 'captura →') + '</text></svg>';
 }
 function terminar(completo) {
   app.corriendo = false;
@@ -639,6 +664,8 @@ function terminar(completo) {
     `<div><b>${v}</b><span>${griego(r)}</span>` +
     (real ? `<em>real ${real}<span class="sim">sim</span></em>` : '') + '</div>').join('');
   $('grafica').innerHTML = curva(app.muestras, e.clave);
+  $('finAviso').innerHTML = '';
+  $('finGuardar').disabled = !app.muestras.length;
   barra('Ensayo ' + e.clave + ' · ' + e.nombre, app.muestras.length + ' cuadros medidos',
     ok ? insignia('ok', 'Completo', 'ok') : insignia('falla', 'Detenido', 'no'));
   ver('vFin');

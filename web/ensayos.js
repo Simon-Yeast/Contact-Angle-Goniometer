@@ -31,7 +31,7 @@ const ENSAYO_A = Object.assign(new Ensayo(), {
   clave: 'A',
   nombre: 'Avance y retroceso',
   pregunta: '¿Qué tan bien moja este líquido esta superficie?',
-  resultado: 'θ de avance, θ de retroceso e histéresis',
+  resultado: 'Ángulo de avance (θ<sub>A</sub>), de retroceso (θ<sub>R</sub>) e histéresis',
   duracion: 120,
   THETA_A: 38.0,
   THETA_R: 22.0,
@@ -90,9 +90,9 @@ const ENSAYO_A = Object.assign(new Ensayo(), {
     const ta = cola.reduce((a, m) => a + m.theta, 0) / cola.length;
     const tr = re.reduce((a, m) => a + m.theta, 0) / re.length;
     return [
-      ['θ de avance', dec2(ta, 2) + '°', dec2(this.THETA_A, 2) + '°'],
-      ['θ de retroceso', dec2(tr, 2) + '°', dec2(this.THETA_R, 2) + '°'],
-      ['Histéresis', dec2(ta - tr, 2) + '°', dec2(this.THETA_A - this.THETA_R, 2) + '°'],
+      ['Ángulo de avance (θ<sub>A</sub>)', dec2(ta, 2) + '°', dec2(this.THETA_A, 2) + '°'],
+      ['Ángulo de retroceso (θ<sub>R</sub>)', dec2(tr, 2) + '°', dec2(this.THETA_R, 2) + '°'],
+      ['Histéresis (Δθ)', dec2(ta - tr, 2) + '°', dec2(this.THETA_A - this.THETA_R, 2) + '°'],
       ['Cuadros medidos', String(ms.length), '']
     ];
   }
@@ -113,9 +113,9 @@ function thetaAnclada(baseMm, volumenUl) {
 /* ---------------------------------------------------------------- ENSAYO B */
 const ENSAYO_B = Object.assign(new Ensayo(), {
   clave: 'B',
-  nombre: 'Ángulo de deslizamiento',
+  nombre: 'Ángulo de deslizamiento (α)',
   pregunta: '¿Se escurre el líquido de esta superficie?',
-  resultado: 'ángulo α al que la gota desliza',
+  resultado: 'Ángulo de deslizamiento (α) al que la gota se escurre',
   duracion: 110,
   VOLUMEN: 10.0,
   THETA_0: 32.0,
@@ -139,9 +139,13 @@ const ENSAYO_B = Object.assign(new Ensayo(), {
     const alpha = Math.min(t * this.INCREMENTO, this.ALPHA_DESLIZA + 3 * this.INCREMENTO);
     const desliza = alpha >= this.ALPHA_DESLIZA;
     const k = alpha / this.ALPHA_DESLIZA;
-    const ti = this.THETA_0 - 14.0 * k;
-    const td = this.THETA_0 + 16.0 * k;
-    const desp = desliza ? Math.min((alpha - this.ALPHA_DESLIZA) * 1.4, 0.6) : 0.0;
+    /* La platina se inclina hacia la IZQUIERDA, así que la gota baja hacia la
+     * izquierda: el lado izquierdo es el de aguas abajo y es el que AVANZA,
+     * con el ángulo grande; el derecho es el de aguas arriba y RETROCEDE. Lo
+     * tenía al revés, y con él el sentido del deslizamiento. */
+    const ti = this.THETA_0 + 16.0 * k;    // cuesta abajo: avance
+    const td = this.THETA_0 - 14.0 * k;    // cuesta arriba: retroceso
+    const desp = desliza ? -Math.min((alpha - this.ALPHA_DESLIZA) * 1.4, 0.6) : 0.0;
     return {
       escena: { tipo: 'sesil', volumenUl: this.VOLUMEN, thetaIzq: ti, thetaDer: td,
                 agujaDentro: false, agujaVisible: false, baseRel: 0.80,
@@ -156,11 +160,12 @@ const ENSAYO_B = Object.assign(new Ensayo(), {
     for (const m of ms) {
       if (m.fase === 'desliza') {
         return [
-          ['Ángulo de deslizamiento', dec2(m.alpha, 2) + '°', dec2(this.ALPHA_DESLIZA, 2) + '°'],
-          ['Volumen', dec2(this.VOLUMEN, 1) + ' µL', ''],
-          ['θ al deslizar', (m.thetaIzq ? dec2(m.thetaIzq, 1) : '—') + '° / ' +
-                            (m.thetaDer ? dec2(m.thetaDer, 1) : '—') + '°',
-           dec2(m.vIzq, 1) + '° / ' + dec2(m.vDer, 1) + '°'],
+          ['Ángulo de deslizamiento (α)', dec2(m.alpha, 2) + '°', dec2(this.ALPHA_DESLIZA, 2) + '°'],
+          ['Volumen de la gota', dec2(this.VOLUMEN, 1) + ' µL', ''],
+          ['Ángulo de avance (θ<sub>A</sub>)',
+           (m.thetaIzq ? dec2(m.thetaIzq, 2) : '—') + '°', dec2(m.vIzq, 2) + '°'],
+          ['Ángulo de retroceso (θ<sub>R</sub>)',
+           (m.thetaDer ? dec2(m.thetaDer, 2) : '—') + '°', dec2(m.vDer, 2) + '°'],
           ['Cuadros medidos', String(ms.length), '']
         ];
       }
@@ -174,7 +179,7 @@ const ENSAYO_C = Object.assign(new Ensayo(), {
   clave: 'C',
   nombre: 'Tensión superficial',
   pregunta: '¿Cuánto vale γ de este líquido?',
-  resultado: 'tensión superficial en mN/m',
+  resultado: 'Tensión superficial (γ) en mN/m',
   duracion: 90,
   V_MIN: 4.0,
   V_MAX: 12.0,
@@ -216,11 +221,11 @@ const ENSAYO_C = Object.assign(new Ensayo(), {
     const g = cola.reduce((a, m) => a + m.gamma, 0) / cola.length * 1000;
     const u = buenas[buenas.length - 1];
     return [
-      ['γ medida', dec2(g, 2) + ' mN/m', '72,80 mN/m'],
+      ['Tensión superficial (γ)', dec2(g, 2) + ' mN/m', '72,80 mN/m'],
       ['Error', dec2(g - GAMMA * 1000, 2) + ' mN/m  (' +
                 dec2((g - GAMMA * 1000) / (GAMMA * 10), 2) + ' %)', ''],
-      ['S = ds/de', dec2(u.S, 4), ''],
-      ['Diámetro ecuatorial', dec2(u.de, 3) + ' mm', ''],
+      ['Factor de forma (S)', dec2(u.S, 4), ''],
+      ['Diámetro ecuatorial (d<sub>e</sub>)', dec2(u.de, 3) + ' mm', ''],
       ['Cuadros con γ resuelto', buenas.length + ' de ' + ms.length, '']
     ];
   }

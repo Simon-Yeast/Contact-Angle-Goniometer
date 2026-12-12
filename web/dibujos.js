@@ -113,15 +113,26 @@ class Lienzo {
       { relleno: 'var(--nube)', trazo: 'var(--tinta-tenue)', grosor: 1.2, ...o });
   }
 
+  /* La aguja. Arriba lleva una ROTURA en zigzag, porque la cánula sigue y el
+   * dibujo la corta: un rectángulo que termina en recto se lee como una pieza
+   * flotando. La rotura no puede ser de línea discontinua porque en estos
+   * dibujos el trazo discontinuo ya significa otra cosa — la horizontal de
+   * referencia del ángulo de inclinación. */
   aguja(xc, yAbajo, yArriba, r, o = {}) {
     r = r || 0.359;
     this.ver(xc - r, yAbajo).ver(xc + r, yArriba);
     return this.add(() => {
-      const X = this.X(xc - r), W = this.U(2 * r), Y = this.Y(yArriba), H = this.U(yArriba - yAbajo);
-      return `<rect x="${X.toFixed(2)}" y="${Y.toFixed(2)}" width="${W.toFixed(2)}"` +
-        ` height="${H.toFixed(2)}" rx="${Math.min(W * 0.22, 3).toFixed(2)}"` +
-        ` fill="var(--campo)" fill-opacity="${o.sumergida ? 0.8 : 1}"` +
-        ` stroke="var(--tinta-tenue)" stroke-width="1.4"` +
+      const x0 = this.X(xc - r), x1 = this.X(xc + r);
+      const yA = this.Y(yArriba), yB = this.Y(yAbajo), W = x1 - x0;
+      /* más dientes y menos amplitud: con cuatro picos grandes parecían
+       * colmillos en vez de una rotura */
+      const amp = Math.min(W * 0.085, 2.6), n = 9;
+      let d = `M ${x0.toFixed(2)} ${(yA + amp).toFixed(2)} `;
+      for (let i = 1; i <= n; i++)
+        d += `L ${(x0 + W * i / n).toFixed(2)} ${(yA + (i % 2 ? -amp : amp)).toFixed(2)} `;
+      d += `L ${x1.toFixed(2)} ${yB.toFixed(2)} L ${x0.toFixed(2)} ${yB.toFixed(2)} Z`;
+      return `<path d="${d}" fill="var(--campo)" fill-opacity="${o.sumergida ? 0.8 : 1}"` +
+        ` stroke="var(--tinta-tenue)" stroke-width="1.4" stroke-linejoin="round"` +
         (o.opacidad != null ? ` opacity="${o.opacidad}"` : '') + '/>';
     });
   }
@@ -130,10 +141,15 @@ class Lienzo {
     this.ver(x0, y0).ver(x1, y1);
     return this.add(() => {
       const A = [this.X(x0), this.Y(y0)], B = [this.X(x1), this.Y(y1)];
-      const a = Math.atan2(B[1] - A[1], B[0] - A[0]), L = o.punta || 8, ap = 0.42;
+      const a = Math.atan2(B[1] - A[1], B[0] - A[0]), L = o.punta || 9, ap = 0.40;
       const c = o.trazo || 'var(--pendiente)';
-      return `<line x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${B[0].toFixed(2)}"` +
-        ` y2="${B[1].toFixed(2)}" stroke="${c}" stroke-width="${o.grosor || 2.6}" stroke-linecap="round"/>` +
+      /* El asta termina en la BASE de la punta, no en el vértice. Antes iba
+       * hasta el vértice y, con el remate redondo y el grosor del trazo, la
+       * línea asomaba por los lados del triángulo: la flecha parecía mal
+       * pegada. */
+      const T = [B[0] - L * 0.82 * Math.cos(a), B[1] - L * 0.82 * Math.sin(a)];
+      return `<line x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${T[0].toFixed(2)}"` +
+        ` y2="${T[1].toFixed(2)}" stroke="${c}" stroke-width="${o.grosor || 2.6}" stroke-linecap="butt"/>` +
         `<path d="M ${B[0].toFixed(2)} ${B[1].toFixed(2)} L ${(B[0] - L * Math.cos(a - ap)).toFixed(2)} ` +
         `${(B[1] - L * Math.sin(a - ap)).toFixed(2)} L ${(B[0] - L * Math.cos(a + ap)).toFixed(2)} ` +
         `${(B[1] - L * Math.sin(a + ap)).toFixed(2)} Z" fill="${c}"/>`;
@@ -291,7 +307,7 @@ function tarjetaA() {
   L.vidrio(0, 0, b.baseMm * 0.75);
   L.gota(b.medio, AZUL);
   L.gota(a.medio, FANTASMA);
-  L.aguja(0, b.altoMm * 0.42, b.altoMm * 1.9, 0.359, { sumergida: true });
+  L.aguja(0, b.altoMm * 0.42, b.altoMm * 3.4, 0.359, { sumergida: true });
   L.flecha(-a.baseMm / 2, -1.35, -b.baseMm / 2, -1.35);
   L.flecha(a.baseMm / 2, -1.35, b.baseMm / 2, -1.35);
   return L.svg();
@@ -299,7 +315,7 @@ function tarjetaA() {
 
 function tarjetaB() {
   const L = new Lienzo({ alto: 197, margen: 8 });
-  const g = sesilAsimetrica(10, 17.6, 48.0), al = 26;
+  const g = sesilAsimetrica(10, 48.0, 17.6), al = 26;
   const semi = Math.max(g.radioIzq, g.radioDer) * 1.02;
   L.linea(-semi * 0.8, 0, semi * 0.8, 0, { guion: '6 5', opacidad: 0.65 });
   L.vidrioGirado(semi, al);
@@ -311,7 +327,7 @@ function tarjetaB() {
 function tarjetaC() {
   const L = new Lienzo({ alto: 197, margen: 8 });
   const p = pendiente(12, 0.359), e = ecuador(p.contorno), ds = anchoA(p.contorno, p.de);
-  L.aguja(0, p.altoMm - 0.08, p.altoMm + 1.5, 0.359);
+  L.aguja(0, p.altoMm - 0.08, p.altoMm + 2.4, 0.359);
   L.contorno(p.contorno, AZUL);
   L.cotaH(-e.de / 2, e.de / 2, e.z, 'de', { tope: 4 });
   if (ds) L.cotaH(-ds / 2, ds / 2, p.de, 'ds', { trazo: 'var(--info)', tope: 4 });
@@ -345,12 +361,20 @@ function escGeneral() {
 
 function escPorta() {
   const L = new Lienzo();
-  /* la ranura en sección: una C con el tope al fondo */
-  L.contorno([-12, 0, 5.4, 0, 5.4, 1.7, 4.1, 1.7, 4.1, 1.0, -12, 1.0],
+  const semi = 3.7, g = 0.9;
+  /* la ranura, en sección: una C con el tope al fondo */
+  L.contorno([-5.6, 0, 5.6, 0, 5.6, 1.9, 4.3, 1.9, 4.3, 1.05, -5.6, 1.05],
     { relleno: 'var(--campo)', trazo: 'var(--tinta-tenue)', grosor: 1.6 });
-  L.vidrio(-3.6, 0.95, 7.4, { grueso: 0.9 });
-  L.flecha(6.2, 0.5, 4.5, 0.5, { trazo: 'var(--pendiente)' });
-  L.rotulo(6.4, 0.5, 'tope', { color: 'var(--pendiente-hondo)', ancla: 'start', dx: 9, dy: 5, tam: 14 });
+  /* dónde aterriza */
+  L.contorno([-semi - 0.6, 1.05, semi, 1.05, semi, 1.05 + g, -semi - 0.6, 1.05 + g],
+    { trazo: 'var(--tinta-tenue)', grosor: 1.6, guion: '6 4', opacidad: 0.85 });
+  /* y la placa, todavía en el aire y algo ladeada */
+  const placa = girar([-semi - 0.6, 0, semi, 0, semi, g, -semi - 0.6, g], 11, 0, 0)
+    .map((v, i) => (i % 2 === 0 ? v - 0.5 : v + 3.4));
+  L.contorno(placa, { relleno: 'var(--nube)', trazo: 'var(--tinta-tenue)', grosor: 1.4 });
+  L.flecha(0, 3.0, 0, 1.85, { trazo: 'var(--acento-hondo)' });
+  L.flecha(6.3, 0.52, 4.9, 0.52, { trazo: 'var(--pendiente)' });
+  L.rotulo(6.5, 0.52, 'tope', { color: 'var(--pendiente-hondo)', ancla: 'start', dx: 9, dy: 5, tam: 14 });
   return L.svg();
 }
 
@@ -459,7 +483,7 @@ function escAgujaArriba() {
 
 function escInclinar() {
   const L = new Lienzo();
-  const al = 14, g = sesilAsimetrica(10, 25, 40);
+  const al = 14, g = sesilAsimetrica(10, 40, 25);
   const semi = Math.max(g.radioIzq, g.radioDer) * 1.35;
   L.linea(-semi, 0, semi, 0, { guion: '6 5', opacidad: 0.65 });
   L.vidrioGirado(semi, al);
@@ -470,12 +494,16 @@ function escInclinar() {
 
 function escDesliza() {
   const L = new Lienzo();
-  const al = 26, d = 1.9, g = sesilAsimetrica(10, 17.6, 48);
+  /* Con la platina inclinada a la izquierda la gota baja hacia la IZQUIERDA,
+   * así que el lado de abajo —el izquierdo— es el que avanza y el que lleva
+   * el ángulo grande, y el desplazamiento es hacia −x. Lo tenía al revés en
+   * las dos cosas: el dibujo mostraba la gota subiendo la cuesta. */
+  const al = 26, d = -1.9, g = sesilAsimetrica(10, 48, 17.6);
   const semi = Math.max(g.radioIzq, g.radioDer) * 1.45;
   L.vidrioGirado(semi, al);
   L.contorno(girar(g.contorno, al), FANTASMA);
   L.contorno(girar(g.contorno.map((val, i) => (i % 2 === 0 ? val + d : val)), al), AZUL);
-  const p0 = girar([0.25, 1.2], al), p1 = girar([d + 0.25, 1.2], al);
+  const p0 = girar([-0.25, 1.2], al), p1 = girar([d - 0.25, 1.2], al);
   L.flecha(p0[0], p0[1], p1[0], p1[1], { trazo: 'var(--falla)' });
   return L.svg();
 }

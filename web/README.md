@@ -85,6 +85,8 @@ tangentes rojas como «falla», que son los colores de estado del resto.
 | `ensayos.js` | los tres ensayos como secuencias en el tiempo |
 | `dibujos.js` | las ilustraciones, generadas desde la física |
 | `interfaz.js` | calibración, las cuatro pantallas, la capa de ayuda |
+| `archivo.js` | carpetas, nombre, CSV y el teclado en pantalla |
+| `logo_eia.png` | el logo de la universidad, con fondo transparente |
 | `cascara.html` | el HTML y el CSS |
 | `fuentes/` | Lexend, IBM Plex Mono y las griegas, con su licencia y su LEEME |
 | `construir.py` | los junta, incrusta las fuentes, y escribe `goniometro.html` |
@@ -136,3 +138,45 @@ Dos cosas que se vieron aquí primero y que están en el equipo de verdad:
 
 El puerto no es una copia: donde los dos difieren, está anotado en el código y
 la razón también.
+
+## Guardar los ensayos
+
+Al terminar, **Guardar** pide primero la carpeta y después el nombre, y escribe
+un CSV con una fila por captura más un encabezado de metadatos comentado con
+`#`. Las calibraciones usadas van **dentro de cada archivo** y no solo en un
+ajuste aparte: si dentro de dos años alguien recalibra la escala, estos datos
+siguen siendo interpretables. El botón de carpeta de la barra abre lo guardado.
+
+Aquí el almacenamiento es el del navegador; en el equipo es la microSD. La
+forma de los datos es la misma.
+
+### Tres decisiones de compatibilidad con la Raspberry
+
+**El teclado es nuestro.** Qt tiene Qt Virtual Keyboard, pero su licencia es
+GPL o comercial, **no LGPL**, y usarla obligaría a publicar todo el proyecto
+bajo GPL o a pagar licencia. Un teclado es una rejilla de botones; se dibuja
+con `QPushButton` y queda además con nuestras teclas, con su canto y su
+hundido, en vez de parecer pegado de otro programa.
+
+**El explorador también.** `QFileDialog` no se opera con el dedo y no respeta
+el mínimo táctil. Es una lista de `QPushButton` con el mismo patrón de fila
+seleccionable que ya usa la pantalla de preparación.
+
+**Nada de diálogos del sistema.** Borrar se hace manteniendo pulsado 1,2 s, no
+con un «¿está seguro?». Un modal encima de un instrumento es torpe y además
+los diálogos de Qt no heredan la hoja de estilo sin pelear.
+
+## Lo que la revisión de la interfaz corrigió en la física
+
+La inclinación de la platina estaba **al revés**. Con la platina inclinada
+hacia la izquierda la gota baja hacia la izquierda, así que el lado izquierdo
+es el de aguas abajo y es el que **avanza**, con el ángulo grande; el derecho
+es el de aguas arriba y **retrocede**. El ensayo B lo tenía cambiado, y con él
+el sentido del desplazamiento al deslizar: el dibujo mostraba la gota subiendo
+la cuesta.
+
+Por eso los dos ángulos del ensayo B ya no se llaman «izquierda» y «derecha»
+sino **ángulo de avance (θ_A)** y **ángulo de retroceso (θ_R)**, que es como
+los llama la literatura. En el ensayo A sí siguen siendo izquierda y derecha,
+porque ahí la gota es simétrica, los dos miden lo mismo y su diferencia es
+justamente la comprobación de que el eje óptico está bien alineado.

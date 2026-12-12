@@ -121,6 +121,11 @@ TACTO_MM = {
     "boton-grande": 13.70,  # acción principal de la pantalla
     "canto": 0.75,          # el canto que se hunde al pulsar
     "barra": 11.45,         # alto de la barra superior
+    "icono": 8.30,          # botón redondo de icono. Menos que el mínimo
+                            # táctil a propósito: es secundario, va en una
+                            # esquina y no tiene vecinos con los que
+                            # confundirse. El glifo de dentro sí crece.
+    "tecla": 9.20,          # tecla del teclado en pantalla
     "marca": 4.60,          # círculo de palomita o equis
     "marca-chica": 3.15,    # el de dentro de una insignia
     "sello": 19.00,         # el sello grande del resultado

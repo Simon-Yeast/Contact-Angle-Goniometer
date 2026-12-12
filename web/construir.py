@@ -17,7 +17,7 @@ import re
 import tokens
 
 RAIZ = pathlib.Path(__file__).resolve().parent
-MODULOS = ("motor.js", "ensayos.js", "dibujos.js", "interfaz.js")
+MODULOS = ("motor.js", "ensayos.js", "dibujos.js", "interfaz.js", "archivo.js")
 
 
 def incrustar_fuentes(css: str) -> str:
@@ -28,10 +28,18 @@ def incrustar_fuentes(css: str) -> str:
     return re.sub(r"url\((fuentes/[\w.-]+\.woff2)\)", uno, css)
 
 
+def incrustar_logo(html: str) -> str:
+    """El logo de la universidad, en el archivo, para que no dependa de red."""
+    datos = (RAIZ / "logo_eia.png").read_bytes()
+    uri = "data:image/png;base64," + base64.b64encode(datos).decode()
+    return html.replace('src="logo_eia.png"', f'src="{uri}"')
+
+
 def main() -> int:
     casc = (RAIZ / "cascara.html").read_text(encoding="utf-8")
     casc = casc.replace("/*TOKENS*/", tokens.css())
     casc = incrustar_fuentes(casc)
+    casc = incrustar_logo(casc)
 
     js = "\n".join(
         f"/* ===== {n} ===== */\n{(RAIZ / n).read_text(encoding='utf-8')}"

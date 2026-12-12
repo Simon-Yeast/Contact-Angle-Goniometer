@@ -144,8 +144,12 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 #pantalla .btn.grande{min-height:var(--boton-grande);padding:0 var(--e-6);
   font-size:var(--t-l);font-weight:var(--w-titulo)}
 #pantalla .btn.compacto{min-height:var(--toque-min);padding:0 var(--e-4);font-size:var(--t-s)}
-#pantalla .btn.icono{width:var(--toque-min);min-width:var(--toque-min);
-  min-height:var(--toque-min);padding:0;font-size:var(--t-m)}
+/* el contenedor algo menor para que respire dentro de la barra, y el glifo
+   bastante mayor para que se lea como un signo y no como un punto */
+#pantalla .btn.icono{width:var(--icono);min-width:var(--icono);min-height:var(--icono);
+  padding:0;font-size:var(--t-xl);line-height:1}
+#pantalla .btn.icono svg{width:52%;height:52%;fill:none;stroke:currentColor;
+  stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 #pantalla .btn:disabled{box-shadow:0 3px 0 var(--canto-c)}
 #pantalla .marca{width:var(--marca-a);height:var(--marca-h);font-size:var(--t-s)}
 #pantalla .insignia{min-height:var(--marca-h);padding:0 var(--e-3) 0 var(--e-1);
@@ -163,6 +167,14 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
   align-items:center;gap:var(--e-4);padding:0 var(--e-5);background:var(--superficie);
   box-shadow:0 1px 0 var(--linea);z-index:2}
 #barra h2{margin:0;font-size:var(--t-l);font-weight:var(--w-titulo);line-height:1.15}
+/* El logo conserva sus colores también en oscuro, sobre una placa clara: una
+   marca institucional no se recolorea ni se invierte. */
+#logo{display:none;align-items:center;flex:none;height:calc(var(--barra) * .58);
+  padding:0 var(--e-2);border-radius:var(--r-s)}
+#logo img{height:100%;width:auto;display:block}
+#logo.on{display:flex}
+:root[data-tema="oscuro"] #logo{background:#F4F8F9}
+@media (prefers-color-scheme:dark){:root:not([data-tema="claro"]) #logo{background:#F4F8F9}}
 #barra small{display:block;font-size:var(--t-xs);color:var(--tinta-suave);font-weight:400}
 
 /* tarjetas del inicio: el panel informa, el botón es el único blanco */
@@ -254,34 +266,97 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 #curAviso.alerta{color:var(--pendiente-hondo)} #curAviso.alarma{color:var(--falla-hondo)}
 
 /* resultado */
-#fin{flex:1;display:grid;grid-template-columns:auto 1fr;gap:var(--e-5);align-items:center;min-height:0}
+/* stretch y no center: con el contenido más alto que la caja, centrar lo
+   desborda por ARRIBA y por abajo a la vez, y lo que se perdía era el título
+   y los botones. Estirado, la gráfica es la que cede. */
+#fin{flex:1;display:grid;grid-template-columns:auto 1fr;gap:var(--e-5);
+  align-items:stretch;min-height:0}
+#fin>span.sello{align-self:center}
+#fin>div:last-child{display:flex;flex-direction:column;min-height:0;justify-content:center}
 .sello{display:grid;place-items:center;width:var(--sello-a);height:var(--sello-h);
   border-radius:50%;color:#fff;font-size:calc(var(--sello-h) * .46);box-shadow:var(--s-2);
   animation:pop .5s var(--rebote)}
 .sello.ok{background:var(--ok)} .sello.no{background:var(--falla)}
-#fin h3{margin:0;font-size:var(--t-2xl);font-weight:var(--w-cifra);line-height:1.1}
-#fin p{margin:var(--e-1) 0 var(--e-3);color:var(--tinta-suave);font-size:var(--t-s)}
+#fin h3{margin:0;font-size:var(--t-xl);font-weight:var(--w-cifra);line-height:1.1;flex:none}
+#fin p{margin:var(--e-1) 0 var(--e-3);color:var(--tinta-suave);font-size:var(--t-s);flex:none}
 #resumen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--e-2);
-  margin-bottom:var(--e-3)}
+  margin-bottom:var(--e-3);flex:none}
+#resumen>div>span{display:block;line-height:1.2}
 #resumen div{background:var(--superficie);border-radius:var(--r-m);padding:var(--e-2) var(--e-3);
   box-shadow:var(--s-1)}
 #resumen b{display:block;font-family:var(--cifras);font-size:var(--t-xl);
   font-weight:var(--w-cifra);font-variant-numeric:tabular-nums;line-height:1.2}
 #resumen span{font-size:var(--t-xs);color:var(--tinta-suave)}
+#resumen>div>span{font-size:calc(var(--t-xs) * .94)}
 #resumen em{display:block;font-size:var(--t-xs);color:var(--tinta-tenue);font-style:normal;
   font-family:var(--cifras)}
 #resumen em .sim{display:inline-block;margin-left:5px;padding:0 5px;border-radius:999px;
   background:var(--info-nube);color:var(--info-hondo);font-family:var(--letra);
   font-size:calc(var(--t-xs) * .8)}
-#grafica{height:150px;margin-bottom:var(--e-3)}
+#grafica{flex:1;min-height:0;margin-bottom:var(--e-3)}
 #grafica svg{display:block}
 
-/* la ayuda, encima de todo */
-#ayuda{position:absolute;inset:0;background:var(--papel);display:none;flex-direction:column;
-  padding:var(--e-4) var(--e-5);z-index:3}
-#ayuda.on{display:flex;animation:entra .22s var(--curva)}
-#ayuda .cab{display:flex;align-items:center;gap:var(--e-4)}
-#ayuda h3{margin:0;font-size:var(--t-xl);font-weight:var(--w-titulo)}
+/* las capas que van encima: ayuda, guardar, guardados, teclado */
+#ayuda,.capa{position:absolute;inset:0;background:var(--papel);display:none;
+  flex-direction:column;padding:var(--e-4) var(--e-5);z-index:3}
+#ayuda.on,.capa.on{display:flex;animation:entra .22s var(--curva)}
+#ayuda .cab,.capa .cab{display:flex;align-items:center;gap:var(--e-4);flex:none}
+#ayuda h3,.capa h3{margin:0;font-size:var(--t-xl);font-weight:var(--w-titulo)}
+.capa .pie{display:flex;align-items:center;gap:var(--e-4);padding-top:var(--e-3);flex:none}
+.pista{font-size:var(--t-s);color:var(--tinta-suave)}
+.cuerpo-capa{display:none;flex-direction:column;flex:1;min-height:0;padding-top:var(--e-3)}
+.cuerpo-capa.on{display:flex}
+.lista{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;
+  gap:var(--e-2);-webkit-overflow-scrolling:touch}
+.lista.angosta{flex:0 0 30%}
+.item.fila-sel{background:var(--superficie);box-shadow:inset 0 0 0 2px var(--linea);
+  cursor:pointer;font-family:var(--letra);color:inherit;text-align:left;border:0;
+  min-height:var(--toque-min);padding:0 var(--e-3);display:flex;align-items:center;
+  gap:var(--e-3);border-radius:var(--r-l)}
+.item.fila-sel.sel{background:var(--acento-nube);box-shadow:inset 0 0 0 2px var(--acento-borde)}
+.item.fila-sel.hundido{background:var(--campo);box-shadow:inset 0 0 0 2px var(--tinta-tenue)}
+.item.fila-sel .tx b{font-size:var(--t-m);font-weight:var(--w-medio);display:block;line-height:1.2}
+.item.fila-sel .tx span{font-size:var(--t-s);color:var(--tinta-suave);line-height:1.2}
+#axDetalle .pista{margin:0}
+.vacio-lista{color:var(--tinta-tenue);font-size:var(--t-s);padding:var(--e-4) 0}
+.campo{background:var(--superficie);border-radius:var(--r-l);padding:var(--e-2) var(--e-4);
+  box-shadow:var(--s-1);margin-bottom:var(--e-2);flex:none}
+.campo .valor{font-family:var(--cifras);font-size:var(--t-l);font-weight:var(--w-medio)}
+.campo .valor.grande{font-size:var(--t-2xl);min-height:calc(var(--t-2xl) * 1.2)}
+.campo .valor.vacio::after{content:"";display:inline-block;width:2px;height:1em;
+  background:var(--acento);vertical-align:-2px;animation:late 1s steps(1) infinite}
+.campo.pulsable{padding-bottom:var(--e-3)}
+.btn.nombre{width:100%;justify-content:flex-start;font-family:var(--cifras);
+  margin-top:var(--e-1)}
+.btn.nombre .ext{color:var(--tinta-tenue)}
+
+/* el teclado: rejilla de teclas nuestras, no un componente de fuera */
+/* Aceptar va en la misma fila que el nombre y no en un pie propio: con pie,
+   el conjunto medía 620 px de alto en una pantalla de 600 y el botón quedaba
+   fuera. */
+.campo-nombre{display:flex;align-items:center;gap:var(--e-4);padding:var(--e-2) var(--e-2)
+  var(--e-2) var(--e-4)}
+.campo-nombre .valor{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+#teclado{flex:none;display:flex;flex-direction:column;gap:var(--e-1);margin-top:var(--e-2)}
+.tfila{display:flex;gap:var(--e-1)}
+.btn.tecla{flex:1;min-width:0;min-height:var(--tecla);padding:0;font-size:var(--t-m);
+  font-weight:var(--w-medio);border-radius:var(--r-m)}
+.btn.tecla.ancha{flex:1.6} .btn.tecla.espacio{flex:5;font-size:var(--t-s);
+  color:var(--tinta-suave)}
+
+#axCuerpo{flex:1;min-height:0;display:grid;grid-template-columns:24% 36% 1fr;
+  gap:var(--e-3);padding-top:var(--e-3)}
+#axDetalle{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:var(--e-2)}
+#axDetalle>div{background:var(--superficie);border-radius:var(--r-m);padding:var(--e-2) var(--e-3);
+  box-shadow:var(--s-1)}
+#axDetalle b{display:block;font-family:var(--cifras);font-size:var(--t-l);
+  font-weight:var(--w-cifra)}
+#axDetalle span{font-size:var(--t-xs);color:var(--tinta-suave)}
+#axDetalle pre{margin:0;font-family:var(--cifras);font-size:calc(var(--t-xs) * .88);
+  color:var(--tinta-suave);background:var(--campo);border-radius:var(--r-m);
+  padding:var(--e-2);overflow-x:auto;line-height:1.35;white-space:pre}
+#finAviso{flex:none;margin-bottom:var(--e-2);min-height:var(--marca-h)}
 #ayDib{flex:1;min-height:0;display:grid;place-items:center;
   background:var(--superficie);border-radius:var(--r-l);box-shadow:var(--s-1);
   margin:var(--e-3) 0;padding:var(--e-2)}
@@ -339,9 +414,11 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
 <div class="marco" id="marco"><div id="envoltura"><div id="pantalla">
 
   <div id="barra">
+    <span id="logo"><img alt="Universidad EIA" src="logo_eia.png"></span>
     <h2 id="barTitulo">Goniómetro de ángulo de contacto<small id="barSub">listo</small></h2>
     <div class="crece"></div>
     <span id="barEstado"></span>
+    <button class="btn secundario icono" id="barArchivos" data-accion="barArchivos" aria-label="Ensayos guardados"><svg viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/></svg></button>
     <button class="btn secundario icono" id="barAyuda" aria-label="Ayuda">?</button>
   </div>
 
@@ -394,14 +471,88 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
         <h3 id="finTitulo"></h3>
         <p id="finSub"></p>
         <div id="resumen"></div>
+        <div id="finAviso"></div>
         <div id="grafica"></div>
-        <div class="fila" style="gap:var(--e-3)">
-          <button class="btn" id="finRepetir">Repetir</button>
+        <div class="fila" style="gap:var(--e-3);flex:none">
+          <button class="btn" id="finGuardar" data-accion="finGuardar">Guardar</button>
+          <button class="btn secundario" id="finRepetir">Repetir</button>
           <button class="btn secundario" id="finInicio">Al inicio</button>
         </div>
       </div>
     </div>
   </section>
+
+  <!-- ------------------------------------------------------------ GUARDAR -->
+  <div class="capa" id="gdCapa">
+    <div class="cab">
+      <h3>Guardar el ensayo</h3>
+      <div class="crece"></div>
+      <span id="gdPaso" class="pista"></span>
+      <button class="btn secundario icono" data-accion="gdCerrar" aria-label="Cerrar">
+        <span class="equis"></span></button>
+    </div>
+    <div class="cuerpo-capa paso" id="gdUno">
+      <div class="lista" id="gdCarpetas"></div>
+      <div class="pie">
+        <button class="btn secundario compacto" data-accion="gdNueva">Nueva carpeta</button>
+        <div class="crece"></div>
+        <button class="btn" data-accion="gdSiguiente">Siguiente</button>
+      </div>
+    </div>
+    <div class="cuerpo-capa paso" id="gdDos">
+      <div class="campo">
+        <div class="rotulo">Carpeta</div>
+        <div class="valor" id="gdDestino"></div>
+      </div>
+      <div class="campo pulsable">
+        <div class="rotulo">Nombre del archivo</div>
+        <button class="btn secundario nombre" data-accion="gdNombre">
+          <span id="gdNombre"></span><span class="ext">.csv</span></button>
+      </div>
+      <div class="crece"></div>
+      <div class="pie">
+        <button class="btn secundario compacto" data-accion="gdAtras">Atrás</button>
+        <div class="crece"></div>
+        <button class="btn" data-accion="gdConfirmar">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- --------------------------------------------------------- GUARDADOS -->
+  <div class="capa" id="axCapa">
+    <div class="cab">
+      <h3>Ensayos guardados</h3>
+      <div class="crece"></div>
+      <button class="btn secundario icono" data-accion="axCerrar" aria-label="Cerrar">
+        <span class="equis"></span></button>
+    </div>
+    <div id="axCuerpo">
+      <div class="lista angosta" id="axCarpetas"></div>
+      <div class="lista" id="axLista"></div>
+      <div id="axDetalle"></div>
+    </div>
+    <div class="pie">
+      <span class="pista">En el equipo esto se escribe en la microSD como archivos .csv</span>
+      <div class="crece"></div>
+      <button class="btn peligro sostener compacto" id="axBorrar" data-accion="axBorrar">
+        Mantener para borrar</button>
+    </div>
+  </div>
+
+  <!-- ---------------------------------------------------------- TECLADO -->
+  <div class="capa" id="tecCapa">
+    <div class="cab">
+      <h3 id="tecTitulo"></h3>
+      <div class="crece"></div>
+      <button class="btn secundario icono" data-accion="tecCancelar" aria-label="Cancelar">
+        <span class="equis"></span></button>
+    </div>
+    <div class="campo campo-nombre">
+      <div class="valor grande" id="tecValor"></div>
+      <button class="btn" id="tecAceptar" data-accion="tecAceptar">Aceptar</button>
+    </div>
+    <div id="teclado"></div>
+  </div>
 
   <!-- -------------------------------------------------------------- AYUDA -->
   <div id="ayuda">

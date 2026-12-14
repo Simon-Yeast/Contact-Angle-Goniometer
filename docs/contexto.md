@@ -1241,7 +1241,7 @@ Además del header de 40 pines, el Pi 5 tiene conectores propios que ya están a
 
 **Estado:** orden lista por **$2.460.527** (45% del presupuesto), más **$662.091** pendientes de stock. 59 ítems de compra.
 
-**La hoja viva está en el artefacto de Claude:** `Lista de compras · Goniómetro`. Tiene SKU, precio, proveedor, enlace y una descripción con el razonamiento de cada ítem.
+**La lista completa está en [`docs/compras.md`](compras.md)**, con SKU, precio, proveedor, enlace y el razonamiento de cada ítem. Se trajo al repositorio desde la hoja «Lista de compras · Goniómetro» (revisión 71) para que no hubiera una fuente de verdad fuera de aquí. La hoja sigue sirviendo para precios y disponibilidad al momento de pedir.
 
 ### 15.1 Resumen por subsistema
 

@@ -64,6 +64,8 @@ anotado como P-06.
   **incluidas las metas de exactitud**. Manda sobre el contexto.
 - [`docs/pines.md`](docs/pines.md): mapa de pines, polaridades y la etapa
   de ENA. **Es la referencia para cablear.**
+- [`docs/compras.md`](docs/compras.md): los 59 ítems con SKU, precio,
+  enlace y por qué cada pieza es esa y no otra.
 - [`docs/auditoria.md`](docs/auditoria.md): auditoría del código y de los
   documentos, con lo verificado y lo que falta.
 - [`docs/pendientes.md`](docs/pendientes.md): lo que **no se puede

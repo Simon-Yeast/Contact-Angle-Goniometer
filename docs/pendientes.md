@@ -37,6 +37,15 @@ El microscopio se anuncia como "1080p", que daría 5,2 µm/px. Los
 interpolado — común en microscopios USB baratos, pero **no verificado**.
 Es un factor 3.
 
+**No hace falta el patrón para responder lo que importa.** Lo que decide
+todo es si el número cae cerca de 5,2 o de 15,6 µm/px, y eso es un factor 3.
+Una aguja roma 22G mide **0,718 mm de diámetro exterior** con una tolerancia
+del 1,7 %: enfocarla, contar su ancho en píxeles y dividir ya separa los dos
+mundos con margen de sobra. El patrón micrométrico sigue haciendo falta para
+la calibración definitiva, pero no para tomar la decisión de compra.
+
+El procedimiento completo está en [`porte-pi.md`](porte-pi.md).
+
 **Qué desbloquea:**
 
 1. El presupuesto de error óptico completo (D-008).

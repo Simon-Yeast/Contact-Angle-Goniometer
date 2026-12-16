@@ -448,9 +448,22 @@ function avisarFin(t, ok) {
 let axVol = 'interno', axCar = null, axSel = null;
 let axBusca = '', axFiltros = [], axPortapapeles = null, axOrden = 'fecha';
 
-function archivosAbrir() {
+/* El explorador tiene dos modos y es el MISMO explorador.
+ *
+ * En «ver» se administran los ensayos. En «elegir» se usa para decir dónde
+ * se guarda uno: antes eso era una lista de rutas sueltas, que obliga a
+ * acordarse de qué hay en cada carpeta. Aquí se navega igual que siempre y
+ * se ve el contenido antes de decidir, que es justo lo que hace falta para
+ * decidir bien. Reusar la misma pantalla también significa que se aprende
+ * una sola vez. */
+let axModo = 'ver', axAlElegir = null;
+
+function archivosAbrir(modo, alElegir) {
   const fs = fsLeer();
-  if (!fs.vol[axVol] || axVol === '*') { axVol = 'interno'; axCar = null; }
+  axModo = modo === 'elegir' ? 'elegir' : 'ver';
+  axAlElegir = alElegir || null;
+  if (!fs.vol[axVol] || axVol === '*' || (axModo === 'elegir' && axVol === '*'))
+    { axVol = 'interno'; axCar = null; }
   axSel = null;
   archivosPintar();
   $('axCapa').classList.add('on');
@@ -514,7 +527,8 @@ const ORDENES = [
 ];
 
 const IC = {
-  carpeta: '<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v6.5A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5z"/>',
+  carpeta: '<path d="M2.5 7A1.5 1.5 0 0 1 4 5.5h5L11.4 8.5H20A1.5 1.5 0 0 1 21.5 10v8.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5z"/>',
+  archivo: '<path d="M6 3.5h7l5 5v12H6z"/><path d="M13 3.5v5h5"/>',
   disco: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 9h6"/>',
   usb: '<path d="M12 20V7"/><path d="M8.5 10.5 12 7l3.5 3.5"/><rect x="9" y="19" width="6" height="2" rx="1"/>',
   buscar: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4 20.5 20.5"/>',
@@ -532,7 +546,23 @@ function archivosPintar() {
   const fs = fsLeer();
 
   /* El árbol, como el de un explorador de siempre: el volumen es una fila
-   * pulsable —su raíz— y sus carpetas cuelgan sangradas debajo. */
+   * pulsable —su raíz— y sus carpetas cuelgan sangradas debajo.
+   *
+   * Y debajo de cada sitio, **unos cuantos archivos**. Un árbol que solo
+   * enseña carpetas obliga a entrar en cada una para saber qué hay dentro.
+   * Se muestran cinco como mucho y luego «…»: con todos, el árbol se vuelve
+   * una lista infinita y deja de servir para orientarse, que es lo único
+   * que tiene que hacer. */
+  const ASOMA = 5;
+  const asomar = (v, vid, car) => {
+    const L = lista(v, car);
+    return L.slice(0, ASOMA).map((r, i) =>
+      `<button class="nodo nieto" data-accion="axAsoma" data-v="${vid}"` +
+      ` data-c="${car || ''}" data-i="${i}">` + svg('archivo') +
+      `<span>${r.nombre}</span></button>`).join('') +
+      (L.length > ASOMA ? `<div class="nodo nieto mas">… y ${L.length - ASOMA} más</div>` : '');
+  };
+
   let t = `<button class="nodo${axVol === '*' ? ' sel' : ''}" data-accion="axIr" data-v="*" data-c="">` +
     svg('buscar') + `<span>Todos</span></button>`;
   for (const [vid, v] of Object.entries(fs.vol)) {
@@ -541,10 +571,18 @@ function archivosPintar() {
       svg(v.tipo === 'usb' ? 'usb' : 'disco') + `<span>${v.nombre}</span>` +
       (v.tipo === 'usb' ? `<i class="expulsar" data-accion="usbQuitar" data-v="${vid}">⏏</i>` : '') +
       `</button>`;
-    for (const c of Object.keys(v.carpetas).sort((a, b) => a.localeCompare(b, 'es')))
-      t += `<button class="nodo hijo${axVol === vid && axCar === c ? ' sel' : ''}"` +
+    /* Las carpetas primero y los archizvos sueltos después: una carpeta
+     * puede contener cosas, un archivo no, así que es lo que hay que ver
+     * antes para decidir a dónde ir. */
+    for (const c of Object.keys(v.carpetas).sort((a, b) => a.localeCompare(b, 'es'))) {
+      const aqui = axVol === vid && axCar === c;
+      t += `<button class="nodo hijo${aqui ? ' sel' : ''}"` +
         ` data-accion="axIr" data-v="${vid}" data-c="${c}">` +
-        svg('carpeta') + `<span>${c}</span></button>`;
+        svg('carpeta') + `<span>${c}</span>` +
+        `<em class="cuenta">${lista(v, c).length}</em></button>`;
+      if (aqui) t += asomar(v, vid, c);
+    }
+    if (raiz) t += asomar(v, vid, null);
   }
   $('axArbol').innerHTML = t;
 
@@ -580,14 +618,17 @@ function archivosPintar() {
       /* El líquido, en la propia fila. Es lo que de verdad distingue un
        * ensayo de otro cuando los nombres son todos la fecha. La superficie
        * no cabe sin partir la fila, y está en la ficha. */
-      (x.r.ajeno ? '' : `<em class="etq-liq">${(x.r.etiquetas && x.r.etiquetas.liquido)
-        || 'sin clasificar'}</em>`) + '</button>').join('')
+      (x.r.ajeno ? '' : etqFila(x.r)) + '</button>').join('')
     : `<div class="vacio-lista">${axBusca || axFiltros.length
         ? 'Ningún ensayo coincide.' : 'Aquí no hay nada todavía.'}</div>`;
 
   axPanel(L[axSel]);
+  $('axCapa').classList.toggle('modo-elegir', axModo === 'elegir');
+  $('axTitulo').textContent = axModo === 'elegir' ? 'Elegir dónde guardar' : 'Ensayos guardados';
+  if (axModo === 'elegir')
+    $('axDestino').textContent = rutaDe(fs, axVol, axCar);
   const hay = axSel != null;
-  for (const id of ['axDuplicar', 'axCopiar', 'axMover', 'axBorrar'])
+  for (const id of ['axCopiar', 'axMover', 'axBorrar'])
     $(id).disabled = !hay;
   $('axPegar').disabled = !axPortapapeles || axVol === '*';
   $('axNueva').disabled = axVol === '*';
@@ -643,6 +684,17 @@ function mini(v, clave) {
   return `<svg class="mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">` +
     `<polyline fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" ` +
     `points="${v.map((y, i) => px(i).toFixed(1) + ',' + py(y).toFixed(1)).join(' ')}"/></svg>`;
+}
+
+/* Las dos etiquetas en la fila. El líquido siempre, porque es lo que
+ * distingue un ensayo de otro cuando los nombres son todos la fecha; la
+ * superficie detrás y más apagada, porque dos ensayos del mismo líquido
+ * sobre superficies distintas son cosas distintas y conviene verlo sin
+ * abrir la ficha. */
+function etqFila(r) {
+  const e = r.etiquetas || {};
+  return `<em class="etq-liq">${e.liquido || 'sin clasificar'}</em>` +
+    (e.superficie ? `<em class="etq-sup">${e.superficie}</em>` : '');
 }
 
 function axUbicado(fs) {
@@ -796,19 +848,8 @@ Object.assign(ACCIONES, {
   finGuardar: guardarAbrir,
   gdCerrar: () => $('gdCapa').classList.remove('on'),
   gdCarpetaElegir: () => {
-    const fs = fsLeer();
-    const o = sitiosDe(fs).concat([{ v: '+ Carpeta nueva…', nueva: true }]);
-    selectorAbrir('Dónde se guarda', o, rutaDe(fs, gdVol, gdCarpeta), x => {
-      if (x.nueva) {
-        tecladoAbrir('Nombre de la carpeta', '', 28, v => {
-          const f2 = fsLeer();
-          if (!f2.vol[gdVol].carpetas[v]) f2.vol[gdVol].carpetas[v] = [];
-          fsGuardar(f2); gdCarpeta = v; guardarPintar();
-        });
-        return;
-      }
-      gdVol = x.vol; gdCarpeta = x.car; guardarPintar();
-    }, false);
+    axVol = gdVol; axCar = gdCarpeta;
+    archivosAbrir('elegir', (v, c) => { gdVol = v; gdCarpeta = c; guardarPintar(); });
   },
   gdNombre: () => tecladoAbrir('Nombre del ensayo', gdNombre, 42, v => {
     gdNombre = v; guardarPintar();
@@ -850,12 +891,27 @@ Object.assign(ACCIONES, {
   barMateriales: () => materialesAbrir('liquido', null),
   mtCerrar: () => $('mtCapa').classList.remove('on'),
   mtIr: b => { mtEje = b.dataset.e; mtSel = b.dataset.n; materialesPintar(); },
-  axCerrar: () => $('axCapa').classList.remove('on'),
+  axCerrar: () => { $('axCapa').classList.remove('on'); axModo = 'ver'; },
+  axAceptarDestino: () => {
+    const al = axAlElegir;
+    $('axCapa').classList.remove('on');
+    const v = axVol, c = axCar;
+    axModo = 'ver'; axAlElegir = null;
+    if (al) al(v, c);
+  },
   axIr: b => { axVol = b.dataset.v; axCar = b.dataset.c || null; axSel = null; archivosPintar(); },
   /* Volver a tocar el archivo elegido lo deselecciona y encoge la ficha. Es
    * lo que hace cualquier explorador, y aquí hace falta más: sin ratón no
    * existe el «clic en el vacío» para soltar la selección. */
   axSel: b => { const i = +b.dataset.i; axSel = (axSel === i ? null : i); archivosPintar(); },
+  /* Tocar un archivo asomado en el árbol lleva a su sitio y lo deja
+   * elegido, que es lo que espera quien lo vio ahí. */
+  axAsoma: b => {
+    axVol = b.dataset.v; axCar = b.dataset.c || null;
+    archivosPintar();
+    axSel = +b.dataset.i;
+    archivosPintar();
+  },
   axBuscar: () => tecladoAbrir('Buscar por nombre', axBusca, 28, v => {
     axBusca = v; axSel = null; archivosPintar();
   }),
@@ -913,11 +969,6 @@ Object.assign(ACCIONES, {
   },
   vcCerrar: () => $('vcCapa').classList.remove('on'),
 
-  axDuplicar: () => axGuardarY((fs, u) => {
-    const c = JSON.parse(JSON.stringify(u.lista[u.i]));
-    c.nombre = nombreLibre(u.lista, c.nombre + ' copia');
-    u.lista.splice(u.i + 1, 0, c);
-  }),
   axCopiar: () => {
     const fs = fsLeer(), u = axUbicado(fs);
     if (!u) return;

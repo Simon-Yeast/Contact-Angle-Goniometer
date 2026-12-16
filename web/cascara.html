@@ -392,9 +392,11 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .chip i{font-style:normal;color:var(--tinta-tenue);font-size:calc(var(--t-s) * .88)}
 .chip.mas{background:transparent;box-shadow:inset 0 0 0 2px var(--nube);color:var(--tinta-tenue)}
 
+/* Sin nada elegido, la ficha se encoge a lo justo para que quepa su pista:
+   lo que importa entonces es ver los NOMBRES. Al elegir, se abre. */
 #axCuerpo{flex:1;min-height:0;display:grid;gap:var(--e-3);
-  grid-template-columns:23% 1fr 26%;transition:none}
-#axCapa.con-sel #axCuerpo{grid-template-columns:20% 1fr 34%}
+  grid-template-columns:24% 1fr 15%;transition:none}
+#axCapa.con-sel #axCuerpo{grid-template-columns:21% 1fr 34%}
 .arbol,#axCuerpo .lista,.ficha{overflow-y:auto;min-height:0;background:var(--superficie);
   border-radius:var(--r-m);box-shadow:var(--s-1);padding:var(--e-2)}
 .nodo{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;
@@ -405,6 +407,12 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .nodo .glifo{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;
   stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--tinta-tenue)}
 .nodo.hijo{padding-left:var(--e-4)}
+.nodo.nieto{padding-left:calc(var(--e-4) + var(--e-3));font-size:calc(var(--t-s) * .88);
+  color:var(--tinta-suave);min-height:calc(var(--toque-min) * .7)}
+.nodo.nieto .glifo{width:1em;height:1em}
+.nodo.nieto.mas{color:var(--tinta-tenue);font-style:italic;padding-left:calc(var(--e-4) + var(--e-3) + 1.6em)}
+.nodo .cuenta{margin-left:auto;font-style:normal;font-family:var(--cifras);
+  font-size:var(--t-xs);color:var(--tinta-tenue);padding-left:6px}
 .nodo.vol{font-weight:var(--w-medio)}
 /* El sitio donde estas, en azul. Antes era un gris que se confundia con el
    fondo y habia que buscar en que carpeta estabas. */
@@ -515,7 +523,8 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .fila-ruta{display:flex;align-items:center;gap:var(--e-2)}
 .fila-ruta code{flex:1;min-width:0;font-family:var(--cifras);font-size:var(--t-s);
   background:var(--campo);border-radius:var(--r-s);padding:10px var(--e-3);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  direction:rtl;unicode-bidi:plaintext;text-align:left}
 .desplegable{justify-content:space-between}
 .flecha-abajo{width:0;height:0;flex:none;border:5px solid transparent;
   border-top:6px solid var(--tinta-tenue);margin-top:3px}
@@ -595,6 +604,24 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
   color:var(--tinta-suave);background:var(--nube);border-radius:var(--r-pildora);
   padding:2px 9px;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #axLista .item.sel .etq-liq{background:var(--superficie);color:var(--info-hondo)}
+#axLista .etq-sup{flex:none;font-style:normal;font-size:calc(var(--t-xs) * .92);
+  color:var(--tinta-tenue);max-width:30%;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+/* Con la ficha encogida no cabe su titulo: se oculta y queda solo la pista,
+   que es lo unico que tiene que decir mientras no haya nada elegido. */
+/* En modo «elegir» se esconde lo que no toca: borrar o mover un archivo
+   mientras decides dónde guardar otro no viene a cuento. Queda el arbol, la
+   lista para ver que hay, y la ruta con su boton. */
+.pie.destino{display:none;align-items:center;gap:var(--e-2);padding-top:var(--e-2)}
+#axCapa.modo-elegir .pie.destino{display:flex}
+#axCapa.modo-elegir #axCopiar,#axCapa.modo-elegir #axMover,
+#axCapa.modo-elegir #axPegar,#axCapa.modo-elegir #axBorrar{display:none}
+.pie.destino code{font-family:var(--cifras);font-size:var(--t-s);
+  background:var(--campo);border-radius:var(--r-s);padding:8px var(--e-3);
+  max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  direction:rtl;unicode-bidi:plaintext}
+#axCapa:not(.con-sel) .ficha{padding:var(--e-2) 6px}
+#axCapa:not(.con-sel) .ficha .pista.centrada{font-size:calc(var(--t-xs) * .88);line-height:1.35}
 /* La pista de «elige un ensayo» mas pequena: sin seleccion, la columna de
    nombres es lo que importa. */
 .ficha .pista.centrada{font-size:var(--t-xs);opacity:.85}
@@ -765,7 +792,7 @@ con el mismo código que correrá en el equipo.</p>
   <!-- --------------------------------------------------------- GUARDADOS -->
   <div class="capa" id="axCapa">
     <div class="cab">
-      <h3>Ensayos guardados</h3>
+      <h3 id="axTitulo">Ensayos guardados</h3>
       <div class="crece"></div>
       <button class="btn secundario icono" data-accion="axCerrar" aria-label="Cerrar">
         <span class="equis"></span></button>
@@ -781,15 +808,13 @@ con el mismo código que correrá en el equipo.</p>
       <span id="axRuta"></span>
       <div class="crece"></div>
       <button class="btn secundario icono chico" id="axNueva" data-accion="axNueva" aria-label="Nueva carpeta">
-        <svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v6.5A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/></svg></button>
-      <button class="btn secundario icono chico" id="axDuplicar" data-accion="axDuplicar" aria-label="Duplicar">
-        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="14" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V9"/></svg></button>
+        <svg viewBox="0 0 24 24"><path d="M2.5 7A1.5 1.5 0 0 1 4 5.5h5L11.4 8.5H20A1.5 1.5 0 0 1 21.5 10v8.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M12 11.6v5.2" stroke-width="2.6"/><path d="M9.4 14.2h5.2" stroke-width="2.6"/></svg></button>
       <button class="btn secundario icono chico" id="axCopiar" data-accion="axCopiar" aria-label="Copiar">
-        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11.5" height="11.5" rx="2"/><path d="M15 5.5H5.5A1.5 1.5 0 0 0 4 7v9"/></svg></button>
+        <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg></button>
       <button class="btn secundario icono chico" id="axMover" data-accion="axMover" aria-label="Mover">
         <svg viewBox="0 0 24 24"><path d="M4 12h12"/><path d="M12 7.5 16.5 12 12 16.5"/><path d="M20 5v14"/></svg></button>
       <button class="btn secundario icono chico" id="axPegar" data-accion="axPegar" aria-label="Pegar">
-        <svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9.5 5V3.6h5V5"/><path d="M9.5 12h5"/><path d="M9.5 16h5"/></svg></button>
+        <svg viewBox="0 0 24 24"><rect x="6" y="5.5" width="12" height="14.5" rx="2.2"/><path d="M9.3 5.5V4h5.4v1.5"/><path d="M9.3 11.6h5.4"/><path d="M9.3 15.4h5.4"/></svg></button>
       <button class="btn peligro icono chico" id="axBorrar" data-accion="axBorrar" aria-label="Borrar">
         <svg viewBox="0 0 24 24"><path d="M4.5 6.5h15"/><path d="M9.5 6.5V4.6h5v1.9"/><path d="M6.5 6.5 7.5 20h9l1-13.5"/></svg></button>
     </div>
@@ -803,6 +828,12 @@ con el mismo código que correrá en el equipo.</p>
       <div class="arbol" id="axArbol"></div>
       <div class="lista" id="axLista"></div>
       <div class="ficha" id="axDetalle"></div>
+    </div>
+    <div class="pie destino">
+      <span class="pista">Se guardará en</span>
+      <code id="axDestino"></code>
+      <div class="crece"></div>
+      <button class="btn" data-accion="axAceptarDestino">Guardar aquí</button>
     </div>
   </div>
 

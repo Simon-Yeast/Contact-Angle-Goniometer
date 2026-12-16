@@ -807,3 +807,54 @@ volver.
 
 El recuento de «Ensayos tuyos» del recuadro de datos no cambia: eso sí es
 información automática y no pretende ser una decisión de nadie.
+
+## D-024 · A, B y C se enlazan, no se fusionan
+
+La pregunta era si los tres ensayos de un mismo líquido podían guardarse como
+un archivo. No: son tres medidas distintas, no tres columnas de una.
+
+- Se hacen en momentos distintos, a veces con días de diferencia. Un archivo
+  obliga a darles una sola fecha, que sería falsa para dos de los tres.
+- Si el C sale mal hay que repetir el C. Con un archivo fusionado habría que
+  repetir los tres o editar el archivo en su sitio, que destruye el registro
+  de lo que de verdad se midió.
+- No siempre se hacen los tres. El formato fusionado deja huecos que no se
+  distinguen entre «todavía no» y «se intentó y falló».
+- El CSV no sale: cada ensayo tiene columnas propias. Uno solo obligaría a
+  tres tablas pegadas o a una unión con huecos, y las dos cosas son peores
+  de analizar que tres archivos.
+
+Lo que sí hace falta —verlos juntos y saber qué falta— se consigue
+enlazándolos. La clave es el par líquido-superficie, porque eso es lo que
+define una caracterización. El ensayo C se agrupa solo por líquido: la
+tensión superficial es del líquido y no cambia según sobre qué se deje caer
+la gota.
+
+La ficha de cada ensayo muestra las tres casillas A/B/C con cuántos hay de
+cada una, apagada la que falta y marcada la que se está mirando.
+
+## D-025 · Los filtros, en un globo y con estructura
+
+Dos cambios que van juntos.
+
+**Globo en vez de banda.** El panel estaba dentro de la tarjeta y al abrirse
+le robaba alto a la lista. Como las filas eran hijas de un flex en columna sin
+`flex:none`, el reparto del alto que faltaba las dejaba más bajas que su texto
+y las líneas se montaban unas sobre otras. Ahora flota anclado bajo su botón,
+se abre y se cierra con ese mismo botón —una equis obligaría a apuntar a un
+blanco de ocho píxeles para deshacer lo que se hizo tocando un botón grande—
+y deja ver la lista detrás, que es sobre lo que se está filtrando.
+
+**Filtros con estructura.** Antes era una lista plana de etiquetas y se
+filtraba por «¿tiene esta etiqueta?». Eso impedía distinguir el líquido de la
+superficie y no dejaba sitio a nada que no fuera una etiqueta. Ahora hay
+líquido, superficie, ensayo y un intervalo de fechas, cada uno por su lado.
+
+Las etiquetas van en **rejilla con buscador** y no en lista: la base está
+hecha para crecer, y una lista de cuarenta líquidos obliga a desplazarse para
+descubrir que debajo hay superficies.
+
+Las fechas se eligen **entre los días que existen en la memoria**. Un
+calendario libre deja elegir un día en que no se midió nada y devuelve una
+lista vacía sin que se entienda por qué. Si el intervalo se cruza, el otro
+extremo se mueve solo, porque un intervalo al revés tampoco devuelve nada.

@@ -451,7 +451,17 @@ function avisarFin(t, ok) {
 
 /* ------------------------------------------------- explorador de guardados */
 let axVol = 'interno', axCar = null, axSel = null;
-let axBusca = '', axFiltros = [], axPortapapeles = null, axOrden = 'fecha';
+let axBusca = '', axPortapapeles = null, axOrden = 'fecha';
+/* Filtros con estructura, no una lista plana de etiquetas.
+ *
+ * Antes todo iba en un array de textos y se filtraba por «¿tiene esta
+ * etiqueta?». Eso impedía distinguir el líquido de la superficie —si alguien
+ * llama «PTFE» a las dos cosas, el filtro no sabe cuál quiso— y no dejaba
+ * sitio a nada que no fuera una etiqueta, como un intervalo de fechas. */
+let axF = { liq: [], sup: [], ens: [], desde: '', hasta: '' };
+let axFBusca = { liq: '', sup: '' };
+const axFCuenta = () => axF.liq.length + axF.sup.length + axF.ens.length +
+  (axF.desde ? 1 : 0) + (axF.hasta ? 1 : 0);
 
 /* El explorador tiene dos modos y es el MISMO explorador.
  *
@@ -463,13 +473,26 @@ let axBusca = '', axFiltros = [], axPortapapeles = null, axOrden = 'fecha';
  * una sola vez. */
 let axModo = 'ver', axAlElegir = null, axDestaca = null;
 
+/* Tocar fuera cierra el globo. Se engancha una sola vez, en captura, para
+ * que llegue antes que el repintado de la lista. */
+if (typeof document !== 'undefined' && !archivosAbrir.fuera) {
+  archivosAbrir.fuera = true;
+  document.addEventListener('pointerdown', ev => {
+    const p = document.getElementById('axPanelFiltro');
+    if (!p || !p.classList.contains('on')) return;
+    if (ev.target.closest('#axPanelFiltro') || ev.target.closest('#axFiltro')) return;
+    p.classList.remove('on');
+    archivosPintar();
+  }, true);
+}
+
 function archivosAbrir(modo, alElegir, destaca) {
   const fs = fsLeer();
   axModo = (modo === 'elegir' || modo === 'comparar') ? modo : 'ver';
   axAlElegir = alElegir || null;
   axDestaca = destaca || null;
-  if (!fs.vol[axVol] || axVol === '*' || (axModo === 'elegir' && axVol === '*'))
-    { axVol = 'interno'; axCar = null; }
+  if (axModo === 'comparar') { axVol = '*'; axCar = null; }
+  else if (!fs.vol[axVol] || axVol === '*') { axVol = 'interno'; axCar = null; }
   axSel = null;
   archivosPintar();
   $('axCapa').classList.add('on');
@@ -488,7 +511,13 @@ function axVisibles(fs) {
   }
   const q = axBusca.trim().toLowerCase();
   if (q) L = L.filter(({ r }) => r.nombre.toLowerCase().includes(q));
-  for (const f of axFiltros) L = L.filter(({ r }) => etiquetasDe(r).includes(f));
+  if (axF.liq.length) L = L.filter(({ r }) => axF.liq.includes((r.etiquetas || {}).liquido || ''));
+  if (axF.sup.length) L = L.filter(({ r }) => axF.sup.includes((r.etiquetas || {}).superficie || ''));
+  if (axF.ens.length) L = L.filter(({ r }) => axF.ens.includes(r.ensayo));
+  /* Las fechas se comparan como texto porque el formato es AAAA-MM-DD, donde
+   * el orden alfabético y el cronológico coinciden. */
+  if (axF.desde) L = L.filter(({ r }) => (r.fecha || '').slice(0, 10) >= axF.desde);
+  if (axF.hasta) L = L.filter(({ r }) => (r.fecha || '').slice(0, 10) <= axF.hasta);
   const tam = r => (r.csv || '').length;
   const eti = (r, k) => (r.etiquetas && r.etiquetas[k]) || 'zzz';
   const ORD = {
@@ -525,10 +554,13 @@ function axEtiquetasVivas(fs) {
           if (e[k]) g[k].set(e[k], (g[k].get(e[k]) || 0) + 1);
         for (const x of (e.otras || [])) g.otras.set(x, (g.otras.get(x) || 0) + 1);
       }
-  const ord = m => [...m].sort((a, b) =>
-    (axFiltros.includes(b[0]) - axFiltros.includes(a[0])) ||
+  /* Lo elegido primero, luego lo más usado. Así lo que está filtrando no se
+   * va de la vista al reordenarse la rejilla. */
+  const ord = (m, sel) => [...m].sort((a, b) =>
+    (sel.includes(b[0]) - sel.includes(a[0])) ||
     (b[1] - a[1]) || a[0].localeCompare(b[0], 'es'));
-  return { liquido: ord(g.liquido), superficie: ord(g.superficie), otras: ord(g.otras) };
+  return { liquido: ord(g.liquido, axF.liq), superficie: ord(g.superficie, axF.sup),
+           otras: ord(g.otras, []) };
 }
 
 const ORDENES = [
@@ -603,20 +635,10 @@ function archivosPintar() {
 
   $('axBuscaTexto').textContent = axBusca || 'Buscar por nombre';
   $('axBuscaTexto').classList.toggle('vacio', !axBusca);
-  const nf = axFiltros.length;
+  const nf = axFCuenta();
   $('axFiltro').classList.toggle('on', nf > 0 || $('axPanelFiltro').classList.contains('on'));
   $('axFiltroN').textContent = nf ? nf : '';
-  const gr = axEtiquetasVivas(fs);
-  const grupo = (titulo, pares) => !pares.length ? '' :
-    `<div class="grupo-etq"><div class="rotulo">${titulo}</div>` +
-    pares.map(([e, n]) =>
-      `<button class="casilla${axFiltros.includes(e) ? ' on' : ''}" data-accion="axChip"` +
-      ` data-e="${e}"><i></i><span>${e}</span><em>${n}</em></button>`).join('') + '</div>';
-  $('axChips').innerHTML =
-    grupo('Líquido', gr.liquido) + grupo('Superficie', gr.superficie) +
-    grupo('Otras', gr.otras) ||
-    '<p class="pista">Todavía no hay etiquetas. Se crean al guardar un ensayo.</p>';
-  $('axOrdenV').textContent = axOrden;
+  filtroPintar(fs);
 
   const L = axVisibles(fs);
   if (axSel != null && axSel >= L.length) axSel = null;
@@ -636,7 +658,7 @@ function archivosPintar() {
        * ensayo de otro cuando los nombres son todos la fecha. La superficie
        * no cabe sin partir la fila, y está en la ficha. */
       (x.r.ajeno ? '' : etqFila(x.r)) + '</button>').join('')
-    : `<div class="vacio-lista">${axBusca || axFiltros.length
+    : `<div class="vacio-lista">${axBusca || axFCuenta()
         ? 'Ningún ensayo coincide.' : 'Aquí no hay nada todavía.'}</div>`;
 
   axPanel(L[axSel]);
@@ -666,6 +688,59 @@ function archivosPintar() {
  * entera cuando sí. Lo que se muestra no es solo el resumen: también la
  * cámara y su escala, porque quien se lleve el CSV a su propio programa
  * necesita saber a cuántos micrómetros equivale un píxel. */
+/* La caracterización: A, B y C del mismo líquido sobre la misma superficie.
+ *
+ * NO se fusionan en un archivo. Son tres medidas distintas, hechas en momentos
+ * distintos y con duraciones distintas; meterlas en un archivo obliga a darles
+ * una sola fecha, impide repetir solo la que salió mal sin tocar las otras dos,
+ * y deja huecos que no se distinguen entre «no medido» y «medido y fallido».
+ * El CSV tampoco sale: cada ensayo tiene columnas propias.
+ *
+ * Se enlazan, que da lo que hace falta —verlas juntas y saber qué falta— sin
+ * perder nada de lo anterior. La clave es el par líquido-superficie, porque
+ * eso es lo que define una caracterización; el ensayo C no lleva superficie,
+ * así que va por líquido solo. */
+function campanaDe(r) {
+  const e = r.etiquetas || {};
+  if (!e.liquido) return null;
+  return r.ensayo === 'C' ? e.liquido + '|' : e.liquido + '|' + (e.superficie || '');
+}
+function campanaMiembros(fs, r) {
+  const liq = (r.etiquetas || {}).liquido, sup = (r.etiquetas || {}).superficie || '';
+  if (!liq) return {};
+  const g = {};
+  for (const v of Object.values(fs.vol))
+    for (const l of todasLasListas(v))
+      for (const o of l) {
+        const e = o.etiquetas || {};
+        if (e.liquido !== liq) continue;
+        /* El C vale para la caracterización entera: la tensión superficial es
+         * del líquido y no cambia con la superficie sobre la que se deje caer. */
+        if (o.ensayo !== 'C' && (e.superficie || '') !== sup) continue;
+        (g[o.ensayo] = g[o.ensayo] || []).push(o);
+      }
+  return g;
+}
+function campanaHtml(fs, r) {
+  const liq = (r.etiquetas || {}).liquido;
+  if (!liq) return '';
+  const g = campanaMiembros(fs, r), sup = (r.etiquetas || {}).superficie;
+  const QUE = { A: 'ángulos', B: 'deslizar', C: 'tensión' };
+  return '<div class="campana"><div class="rotulo">Caracterización de ' +
+    `${liq}${sup ? ' sobre ' + sup : ''}</div><div class="tres-ens">` +
+    ['A', 'B', 'C'].map(e => {
+      const n = (g[e] || []).length;
+      return `<div class="ens-cel${n ? ' hay' : ''}${r.ensayo === e ? ' este' : ''}">` +
+        `<b>${e}</b><span>${QUE[e]}</span>` +
+        `<em>${n ? n + (n === 1 ? ' ensayo' : ' ensayos') : 'sin medir'}</em></div>`;
+    }).join('') + '</div>' +
+    (['A', 'B', 'C'].every(e => (g[e] || []).length)
+      ? '<p class="pista">Está completa: los tres ensayos medidos.</p>'
+      : '<p class="pista">Los tres juntos dan el cuadro entero del líquido: ' +
+        'A el ángulo y su histéresis, B lo que cuesta que la gota ruede, ' +
+        'C la tensión superficial.</p>') + '</div>';
+}
+
 function axPanel(x) {
   const d = $('axDetalle');
   if (!x) {
@@ -693,6 +768,7 @@ function axPanel(x) {
       `<button class="chip quita" data-accion="axQuita" data-e="${e}">${e} ×</button>`).join('') +
     '<button class="chip mas" data-accion="axMas">+ etiqueta</button>' +
     '</div>' +
+    campanaHtml(fsLeer(), r) +
     `<div class="tecnico">${r.camara || '—'} · ${r.an || '?'}×${r.al || '?'} px · ` +
     `${r.umPx ? dec(r.umPx, 2) : '?'} µm/px · ${(r.csv.length / 1024).toFixed(1)} kB</div>` +
     '<button class="btn secundario compacto" data-accion="axAbrir">Ver el CSV</button>';
@@ -722,6 +798,86 @@ function etqFila(r) {
   const e = r.etiquetas || {};
   return `<em class="etq-liq">${e.liquido || 'sin clasificar'}</em>` +
     (e.superficie ? `<em class="etq-sup">${e.superficie}</em>` : '');
+}
+
+/* El panel de filtros.
+ *
+ * Es un globo pequeño anclado bajo su botón y no una banda que se mete en la
+ * tarjeta: metida dentro, le robaba alto a la lista y las filas se montaban
+ * unas sobre otras. Ahora flota encima y la lista no se entera, así que se ve
+ * lo que se está filtrando mientras se filtra.
+ *
+ * Las etiquetas van en rejilla y no en lista porque la base va a crecer: una
+ * lista de cuarenta líquidos obliga a desplazarse para ver que existe la
+ * superficie, y en rejilla caben cuatro por fila. Con buscador encima, que es
+ * lo único que escala de verdad. */
+function filtroRejilla(eje, titulo, pares) {
+  const sel = eje === 'liq' ? axF.liq : axF.sup;
+  const q = axFBusca[eje].toLowerCase();
+  const vis = pares.filter(([e]) => !q || e.toLowerCase().includes(q));
+  return `<div class="bloque-f"><div class="rotulo">${titulo}` +
+    (sel.length ? ` <em>${sel.length}</em>` : '') + '</div>' +
+    `<button class="btn secundario compacto buscar chico" data-accion="axFBuscar"` +
+    ` data-e="${eje}"><svg class="glifo" viewBox="0 0 24 24">` +
+    '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4 20.5 20.5"/></svg>' +
+    `<span class="${axFBusca[eje] ? '' : 'vacio'}">${axFBusca[eje] || 'Buscar'}</span></button>` +
+    (vis.length
+      ? '<div class="rejilla-f">' + vis.map(([e, n]) =>
+        `<button class="loseta${sel.includes(e) ? ' on' : ''}" data-accion="axFEtq"` +
+        ` data-e="${eje}" data-v="${e}">${e || 'sin clasificar'}<em>${n}</em></button>`).join('') +
+        '</div>'
+      : '<p class="pista">Nada coincide.</p>') + '</div>';
+}
+
+function filtroPintar(fs) {
+  const gr = axEtiquetasVivas(fs);
+  const dias = axDiasDe(fs);
+  const ens = ['A', 'B', 'C'].map(e => [e, axConEnsayo(fs, e)]).filter(x => x[1]);
+
+  $('axPanelFiltro').innerHTML = '<div class="pop-cuerpo">' +
+    '<div class="bloque-f"><div class="rotulo">Ordenar por</div>' +
+    '<button class="btn secundario compacto desplegable" data-accion="axOrdenar">' +
+    `<span>${axOrden}</span><i class="flecha-abajo"></i></button></div>` +
+
+    '<div class="bloque-f"><div class="rotulo">Fecha</div><div class="par-f">' +
+    `<button class="btn secundario compacto desplegable" data-accion="axFFecha" data-k="desde">` +
+    `<span class="${axF.desde ? '' : 'vacio'}">${axF.desde || 'Desde'}</span>` +
+    '<i class="flecha-abajo"></i></button>' +
+    `<button class="btn secundario compacto desplegable" data-accion="axFFecha" data-k="hasta">` +
+    `<span class="${axF.hasta ? '' : 'vacio'}">${axF.hasta || 'Hasta'}</span>` +
+    '<i class="flecha-abajo"></i></button></div>' +
+    (dias.length ? '' : '<p class="pista">No hay ensayos guardados.</p>') + '</div>' +
+
+    (ens.length > 1
+      ? '<div class="bloque-f"><div class="rotulo">Ensayo</div><div class="rejilla-f tres">' +
+        ens.map(([e, n]) =>
+          `<button class="loseta${axF.ens.includes(e) ? ' on' : ''}" data-accion="axFEns"` +
+          ` data-v="${e}">${e}<em>${n}</em></button>`).join('') + '</div></div>'
+      : '') +
+
+    filtroRejilla('liq', 'Líquido', gr.liquido) +
+    filtroRejilla('sup', 'Superficie', gr.superficie) +
+
+    '<div class="pie-f">' +
+    `<button class="btn texto compacto" data-accion="axLimpiar"${axFCuenta() ? '' : ' disabled'}>` +
+    'Quitar los filtros</button></div></div>';
+}
+
+/* Los días que de verdad existen en la memoria. Un calendario libre deja
+ * elegir un día en que no se midió nada y devuelve una lista vacía sin que se
+ * entienda por qué; esto no puede. */
+function axDiasDe(fs) {
+  const c = {};
+  for (const v of Object.values(fs.vol))
+    for (const l of todasLasListas(v))
+      for (const r of l) { const d = (r.fecha || '').slice(0, 10); if (d) c[d] = (c[d] || 0) + 1; }
+  return Object.entries(c).sort((a, b) => b[0].localeCompare(a[0]));
+}
+function axConEnsayo(fs, e) {
+  let n = 0;
+  for (const v of Object.values(fs.vol))
+    for (const l of todasLasListas(v)) for (const r of l) if (r.ensayo === e) n++;
+  return n;
 }
 
 function axUbicado(fs) {
@@ -1067,21 +1223,49 @@ Object.assign(ACCIONES, {
   axBuscar: () => tecladoAbrir('Buscar por nombre', axBusca, 28, v => {
     axBusca = v; axSel = null; archivosPintar();
   }),
-  axFiltro: () => {
-    const p = $('axPanelFiltro');
-    p.classList.toggle('on');
-    if (!p.classList.contains('on') && !axFiltros.length) { axBusca = axBusca; }
-    archivosPintar();
+  /* El mismo botón abre y cierra. Un globo pequeño no necesita equis: la
+   * equis obliga a apuntar a un blanco de ocho píxeles para deshacer lo que
+   * se hizo tocando un botón grande. */
+  axFiltro: () => { $('axPanelFiltro').classList.toggle('on'); archivosPintar(); },
+  axLimpiar: () => {
+    axF = { liq: [], sup: [], ens: [], desde: '', hasta: '' };
+    axFBusca = { liq: '', sup: '' };
+    axSel = null; archivosPintar();
   },
-  axLimpiar: () => { axBusca = ''; axFiltros = []; axSel = null; archivosPintar(); },
+  axFEtq: b => {
+    const k = b.dataset.e === 'liq' ? 'liq' : 'sup', v = b.dataset.v;
+    const i = axF[k].indexOf(v);
+    if (i < 0) axF[k].push(v); else axF[k].splice(i, 1);
+    axSel = null; archivosPintar();
+  },
+  axFEns: b => {
+    const i = axF.ens.indexOf(b.dataset.v);
+    if (i < 0) axF.ens.push(b.dataset.v); else axF.ens.splice(i, 1);
+    axSel = null; archivosPintar();
+  },
+  axFBuscar: b => {
+    const e = b.dataset.e;
+    tecladoAbrir('Buscar ' + (e === 'liq' ? 'líquido' : 'superficie'),
+      axFBusca[e], 24, v => { axFBusca[e] = v.trim(); archivosPintar(); });
+  },
+  axFFecha: b => {
+    const k = b.dataset.k, fs = fsLeer();
+    const o = [{ v: 'Cualquiera', nula: true }].concat(
+      axDiasDe(fs).map(([d, n]) => ({ v: d, sub: n + (n === 1 ? ' ensayo' : ' ensayos') })));
+    selectorAbrir(k === 'desde' ? 'Desde el día' : 'Hasta el día', o,
+      axF[k] || 'Cualquiera', x => {
+        axF[k] = x.nula ? '' : x.v;
+        /* Un intervalo al revés no devuelve nada y nadie entiende por qué:
+         * si se cruzan, el otro extremo se mueve con este. */
+        if (axF.desde && axF.hasta && axF.desde > axF.hasta)
+          axF[k === 'desde' ? 'hasta' : 'desde'] = x.v;
+        axSel = null; archivosPintar();
+      }, false);
+  },
   axOrdenar: () => selectorAbrir('Ordenar por', ORDENES, axOrden, x => {
     axOrden = x.v; axSel = null; archivosPintar();
   }, false),
-  axChip: b => {
-    const e = b.dataset.e, i = axFiltros.indexOf(e);
-    if (i < 0) axFiltros.push(e); else axFiltros.splice(i, 1);
-    axSel = null; archivosPintar();
-  },
+
   axNueva: () => tecladoAbrir('Nombre de la carpeta', '', 28, v => {
     const fs = fsLeer();
     if (!fs.vol[axVol].carpetas[v]) fs.vol[axVol].carpetas[v] = [];

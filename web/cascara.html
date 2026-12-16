@@ -174,6 +174,14 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 
 #pantalla .vista{position:absolute;inset:var(--barra) 0 0 0;display:none;flex-direction:column;
   padding:var(--e-4) var(--e-5) var(--e-4)}
+#pasos{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#pasos > *{flex:none}
+/* Un dibujo nunca pasa de su hueco: antes sobresalia unos pixeles y la
+   tarjeta lo recortaba por abajo sin avisar. */
+/* display:block quita el hueco de la linea base: un <svg> en linea se apoya
+   en la baseline y deja debajo el espacio del descendente, que hacia que el
+   dibujo desbordara su hueco por unos pixeles y la tarjeta lo recortara. */
+#pantalla .dib > canvas, #pantalla .dib > svg{max-width:100%;max-height:100%;display:block}
 #pantalla .vista.on{display:flex;animation:entra .26s var(--curva)}
 @keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 #pantalla .crece{flex:1}
@@ -225,7 +233,7 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
    de aire, lo que va a salir del ensayo. */
 #vistazo{display:flex;align-items:center;gap:var(--e-4);background:var(--superficie);
   border-radius:var(--r-l);box-shadow:var(--s-1);padding:var(--e-2) var(--e-4);
-  min-height:0;overflow:hidden;margin-top:var(--e-3)}
+  min-height:0;overflow:hidden;margin-top:var(--e-3);flex:none}
 #vistazo .dib{flex:0 0 38%;height:100%;min-height:0;display:grid;place-items:center}
 #vistazo .tx{flex:1;min-width:0}
 #vistazo .tx .rotulo{margin-bottom:var(--e-1)}
@@ -320,6 +328,11 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .cuerpo-capa.on{display:flex}
 .lista{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;
   gap:var(--e-2);-webkit-overflow-scrolling:touch}
+/* Una fila NUNCA se encoge: si no cabe, el contenedor se desplaza.
+   Sin esto, flex reparte la falta de sitio entre las filas, cada una queda
+   mas baja que su texto y las lineas se montan unas sobre otras. Se veia al
+   abrir los filtros o al comparar, que es cuando sobra menos alto. */
+.lista > *, .arbol > *{flex:none}
 .lista.angosta{flex:0 0 30%}
 .item.fila-sel{background:var(--superficie);box-shadow:inset 0 0 0 2px var(--linea);
   cursor:pointer;font-family:var(--letra);color:inherit;text-align:left;border:0;
@@ -386,13 +399,55 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .btn.icono.chico{width:var(--toque-min);height:var(--toque-min);position:relative;padding:0}
 .btn.icono.chico svg{width:54%;height:54%;fill:none;stroke:currentColor;
   stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#axFiltro b{position:absolute;top:3px;right:3px;font-size:calc(var(--t-xs) * .8);
-  background:var(--info);color:#fff;border-radius:999px;min-width:15px;line-height:15px}
+/* line-height no centra si la altura no coincide, y con dos cifras se salia
+   por un lado. Una caja flex lo centra en los dos ejes y con cualquier cifra. */
+#axFiltro b{position:absolute;top:2px;right:2px;font-size:calc(var(--t-xs) * .8);
+  background:var(--info);color:#fff;border-radius:999px;
+  display:flex;align-items:center;justify-content:center;
+  min-width:17px;height:17px;padding:0 3px;line-height:1;font-style:normal}
+#axFiltro b:empty{display:none}
 #axFiltro.on{box-shadow:inset 0 0 0 2px var(--info)}
 /* Apagado NO es invisible: el boton sigue ahi, en gris, para que se vea que
    existe y que le falta elegir un archivo. */
 .axbarra .btn:disabled{opacity:.38;box-shadow:none}
-.panel-filtro{display:none;align-items:center;gap:var(--e-2);padding-bottom:var(--e-2)}
+/* El globo de filtros: flota sobre la lista, no dentro de la tarjeta.
+   Metido dentro le robaba alto a la lista y las filas se aplastaban. Se abre
+   y se cierra con el mismo boton, sin equis, y deja ver el fondo para que se
+   note sobre que se esta filtrando. */
+.ancla-filtro{position:relative;flex:none}
+.pop-filtro{display:none;position:absolute;top:calc(100% + 10px);left:0;z-index:8;
+  width:min(27rem, 74vw);
+  background:var(--superficie);border-radius:var(--r-l);box-shadow:var(--s-3);
+  padding:var(--e-3) var(--e-4) var(--e-3);display:none}
+/* El desplazamiento va en un hijo y no en el globo: con overflow en el globo,
+   la flecha que lo une al boton quedaba recortada. */
+.pop-cuerpo{max-height:56vh;overflow-y:auto;display:flex;flex-direction:column;
+  gap:var(--e-3)}
+.pop-filtro.on{display:block}
+.pop-filtro::before{content:'';position:absolute;top:-7px;left:18px;width:14px;height:14px;
+  background:var(--superficie);transform:rotate(45deg);border-radius:3px}
+.bloque-f{display:flex;flex-direction:column;gap:6px;flex:none}
+.bloque-f .rotulo{display:flex;align-items:center;gap:6px}
+.bloque-f .rotulo em{font-style:normal;background:var(--info);color:#fff;
+  border-radius:999px;min-width:16px;height:16px;display:inline-flex;
+  align-items:center;justify-content:center;font-size:calc(var(--t-xs) * .8)}
+.par-f{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rejilla-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.4rem,1fr));gap:6px}
+.rejilla-f.tres{grid-template-columns:repeat(3,1fr)}
+.loseta{display:flex;align-items:center;justify-content:space-between;gap:6px;
+  min-height:calc(var(--toque-min) * .78);padding:0 var(--e-3);border:0;
+  border-radius:var(--r-m);background:var(--campo);color:var(--tinta);
+  font-family:var(--letra);font-size:var(--t-s);font-weight:var(--w-medio);
+  cursor:pointer;text-align:left;overflow:hidden;white-space:nowrap;
+  text-overflow:ellipsis;box-shadow:inset 0 0 0 2px transparent}
+.loseta em{font-style:normal;font-family:var(--cifras);font-size:var(--t-xs);
+  color:var(--tinta-tenue);flex:none}
+.loseta.on{background:var(--info-nube);color:var(--info-hondo);
+  box-shadow:inset 0 0 0 2px var(--info-borde)}
+.loseta.on em{color:var(--info-hondo)}
+.btn.buscar.chico{min-height:calc(var(--toque-min) * .78);font-size:var(--t-s)}
+/* El pie NO va fijo: fijo se montaba encima de la rejilla de abajo. */
+.pie-f{display:flex;justify-content:flex-end;flex:none;padding-top:2px}
 .panel-filtro.on{display:flex}
 .chips{flex:1;min-width:0;display:flex;gap:var(--e-2);overflow-x:auto;padding-bottom:2px;
   align-items:center}
@@ -425,7 +480,7 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .nodo.nieto .glifo{width:1em;height:1em}
 .nodo.nieto.mas{color:var(--tinta-tenue);font-style:italic;padding-left:calc(var(--e-4) + var(--e-3) + 1.6em)}
 .nodo .cuenta{margin-left:auto;font-style:normal;font-family:var(--cifras);
-  font-size:var(--t-xs);color:var(--tinta-tenue);padding-left:6px}
+  font-size:var(--t-xs);color:var(--tinta-tenue);padding-left:6px;flex:none}
 .nodo.vol{font-weight:var(--w-medio)}
 /* El sitio donde estas, en azul. Antes era un gris que se confundia con el
    fondo y habia que buscar en que carpeta estabas. */
@@ -590,6 +645,18 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
   font-size:var(--t-s);margin-top:4px}
 /* El hueco de la comparacion: misma caja, pero punteada y apagada. Dice
    donde va a aparecer lo que falta; un blanco no se distingue de un fallo. */
+/* La caracterizacion: las tres casillas A/B/C, apagada la que falta. */
+.campana{margin-top:var(--e-3);padding-top:var(--e-3);border-top:2px solid var(--linea)}
+.tres-ens{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+.ens-cel{background:var(--campo);border-radius:var(--r-m);padding:6px;text-align:center;
+  box-shadow:inset 0 0 0 2px transparent;opacity:.5}
+.ens-cel.hay{opacity:1}
+.ens-cel.este{background:var(--info-nube);box-shadow:inset 0 0 0 2px var(--info-borde)}
+.ens-cel b{display:block;font-size:var(--t-m);font-weight:var(--w-medio);line-height:1.1}
+.ens-cel span{display:block;font-size:calc(var(--t-xs) * .88);color:var(--tinta-suave);
+  line-height:1.2;overflow-wrap:anywhere}
+.ens-cel em{display:block;font-style:normal;font-family:var(--cifras);
+  font-size:calc(var(--t-xs) * .88);color:var(--tinta-tenue);margin-top:2px}
 .hueco-comp{border:2px dashed var(--linea);border-radius:var(--r-l);
   padding:var(--e-4);color:var(--tinta-tenue);font-size:var(--t-s);
   line-height:1.4;text-align:center}
@@ -602,7 +669,13 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 /* Modo comparar: se marcan los que llevan el material que se está mirando. */
 /* El explorador se abre DESDE la ficha de materiales y desde la de guardar,
    nunca al reves, asi que cuando esta abierto va por encima de las dos. */
+/* Orden de apilado, de abajo arriba: capas normales (3), el explorador
+   cuando se abre DESDE otra capa (5), el selector (7) y el teclado (9), que
+   va siempre el ultimo porque es la entrada y tapar el teclado deja el boton
+   que lo abrio pareciendo muerto. */
 #axCapa.on{z-index:5}
+#selCapa.on{z-index:7}
+#tecCapa.on{z-index:9}
 .pie.aviso{display:none;padding-top:var(--e-2)}
 #axCapa.modo-comparar .pie.aviso{display:block}
 #axCapa.modo-comparar #axCopiar,#axCapa.modo-comparar #axMover,
@@ -875,10 +948,13 @@ con el mismo código que correrá en el equipo.</p>
       <button class="btn secundario compacto buscar" data-accion="axBuscar">
         <svg class="glifo" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/>
         <path d="M15.4 15.4 20.5 20.5"/></svg><span id="axBuscaTexto"></span></button>
-      <button class="btn secundario icono chico" id="axFiltro" data-accion="axFiltro"
-        aria-label="Filtrar y ordenar">
-        <svg viewBox="0 0 24 24"><path d="M3.5 7h17"/><path d="M6.5 12h11"/><path d="M10 17h4"/></svg>
-        <b id="axFiltroN"></b></button>
+      <div class="ancla-filtro">
+        <button class="btn secundario icono chico" id="axFiltro" data-accion="axFiltro"
+          aria-label="Filtrar y ordenar">
+          <svg viewBox="0 0 24 24"><path d="M3.5 7h17"/><path d="M6.5 12h11"/><path d="M10 17h4"/></svg>
+          <b id="axFiltroN"></b></button>
+        <div class="pop-filtro" id="axPanelFiltro"></div>
+      </div>
       <span id="axRuta"></span>
       <div class="crece"></div>
       <button class="btn secundario icono chico" id="axNueva" data-accion="axNueva" aria-label="Nueva carpeta">
@@ -891,12 +967,6 @@ con el mismo código que correrá en el equipo.</p>
         <svg viewBox="0 0 24 24"><rect x="6" y="5.5" width="12" height="14.5" rx="2.2"/><path d="M9.3 5.5V4h5.4v1.5"/><path d="M9.3 11.6h5.4"/><path d="M9.3 15.4h5.4"/></svg></button>
       <button class="btn peligro icono chico" id="axBorrar" data-accion="axBorrar" aria-label="Borrar">
         <svg viewBox="0 0 24 24"><path d="M4.5 6.5h15"/><path d="M9.5 6.5V4.6h5v1.9"/><path d="M6.5 6.5 7.5 20h9l1-13.5"/></svg></button>
-    </div>
-    <div class="panel-filtro" id="axPanelFiltro">
-      <button class="btn secundario compacto desplegable" data-accion="axOrdenar">
-        <span>Ordenar por <b id="axOrdenV"></b></span><i class="flecha-abajo"></i></button>
-      <div class="etiquetas-filtro" id="axChips"></div>
-      <button class="btn texto compacto" data-accion="axLimpiar">Limpiar</button>
     </div>
     <div id="axCuerpo">
       <div class="arbol" id="axArbol"></div>

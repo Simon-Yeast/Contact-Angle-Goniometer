@@ -167,11 +167,11 @@ const MOLECULAS = {
     en: [[0, 1], [1, 2], [0, 3], [1, 4], [2, 5]] },
 
   'Etilenglicol': {
-    at: [...zig(2, 0.866, 0.5), ['HO', 0, 0], ['OH', 2.598, 0.5]],
+    at: [['', 0.866, 0.5], ['', 1.732, 0], ['HO', 0, 0], ['OH', 2.598, 0.5]],
     en: [[0, 1], [0, 2], [1, 3]] },
 
   'Diyodometano': {
-    at: [['I', 0, 0], ['CH₂', 0.866, 0.5], ['I', 1.732, 0]],
+    at: [['I', 0, 1], ['', 0.866, 0], ['I', 1.732, 1]],
     en: [[0, 1], [1, 2]] },
 
   'Formamida': {
@@ -201,13 +201,13 @@ const MOLECULAS = {
   'Poliestireno': {
     at: [['', 0, 0], ['', 1, 0], ['H', 0, 1], ['H', 0, -1], ['H', 1, 1], ['', 1, -1.1]],
     en: [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5]],
-    anillo: [5, 1], abre: [0, 1], corchetes: [-0.55, 1.75], rep: 'n' },
+    anillo: [5, 1], abre: [0, 1], corchetes: [-0.55, 1.95], rep: 'n' },
 
   'Acrílico (PMMA)': {
     at: [['', 0, 0], ['', 1, 0], ['H', 0, 1], ['H', 0, -1], ['CH₃', 1, 1],
-         ['', 1, -1.15], ['O', 0.1, -1.75], ['OCH₃', 1.95, -1.75]],
+         ['', 1, -1.15], ['O', 0.35, -1.78], ['OCH₃', 1.7, -1.78]],
     en: [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [5, 6, 2], [5, 7]],
-    abre: [0, 1], corchetes: [-0.6, 2.9], rep: 'n' },
+    abre: [0, 1], corchetes: [-0.55, 2.3], rep: 'n' },
 };
 
 /* Dibuja la fórmula como SVG. Devuelve '' si no hay estructura que dibujar:
@@ -269,7 +269,11 @@ function molecula(nombre, alto) {
          linea(px(m.at[1][1]), ya, px(x1) - 4, ya);
   }
   if (m.corchetes) {
-    const [ca, cb] = m.corchetes, t = py(y1) - 10, b = py(y0) + 10, g = 7;
+    /* Alto fijo alrededor de la cadena, no el alto del dibujo entero: el
+     * corchete solo tiene que cruzar la cadena para decir «esto se repite».
+     * Estirado hasta los extremos tapaba el anillo del poliestireno. */
+    const [ca, cb] = m.corchetes, yc = m.at[0][2], H2 = 1.3;
+    const t = py(yc + H2), b = py(yc - H2), g = 7;
     d += `<path d="M${n(px(ca) + g, 1)} ${n(t, 1)}h${-g}v${n(b - t, 1)}h${g}"/>` +
          `<path d="M${n(px(cb) - g, 1)} ${n(t, 1)}h${g}v${n(b - t, 1)}h${-g}"/>` +
          `<text class="rep" x="${n(px(cb) + 4, 1)}" y="${n(b + 2, 1)}">${m.rep}</text>`;

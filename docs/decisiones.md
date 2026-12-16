@@ -786,3 +786,24 @@ sola al grado del 85 %. El etanol de 96 % es el azeótropo y es más barato, as�
 que aparece en los laboratorios sin que nadie lo haya pedido.
 
 Los valores marcados con «≈» dependen del lote y la ficha lo dice.
+
+## D-023 · La comparación empieza vacía
+
+Antes la ficha de un material listaba sola todos los ensayos etiquetados con
+él. Parecía cómodo y estaba mal: con la lista ya llena, el botón de añadir y
+el de quitar no tenían sentido —se quitaba algo que nadie había puesto— y no
+se distinguía lo que el equipo había supuesto de lo que alguien había decidido
+comparar.
+
+Ahora la comparación empieza vacía, con un hueco punteado y apagado que dice
+dónde va a aparecer lo que falta. Un blanco a secas no se distingue de algo
+que no cargó; el hueco sí. Lo que haya ahí es exactamente lo que alguien
+eligió, se apila sin límite y se queda hasta que se quite, con una equis por
+ficha y no un «quitar todo».
+
+La lista es de CADA material, no una sola global: si se añade un ensayo
+mirando el isopropanol y se pasa al agua, lo del isopropanol sigue ahí al
+volver.
+
+El recuento de «Ensayos tuyos» del recuadro de datos no cambia: eso sí es
+información automática y no pretende ser una decisión de nadie.

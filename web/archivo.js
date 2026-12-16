@@ -757,7 +757,12 @@ function axGuardarY(fn) {
  * uno. Y cuando algo cae fuera, la pregunta correcta casi nunca es «¿falla
  * el equipo?» sino «¿estaba la superficie como yo creía?».
  */
-let mtEje = 'liquido', mtSel = null, mtGrado = 0, mtExtra = [];
+let mtEje = 'liquido', mtSel = null, mtGrado = 0;
+/* La comparación es de CADA material, no una sola global: si añades un ensayo
+ * mirando el isopropanol y te vas al agua, lo del isopropanol tiene que
+ * seguir ahí cuando vuelvas. Mapa «eje|nombre» → claves de ensayo. */
+let mtExtra = {};
+const mtClave = () => mtEje + '|' + mtSel;
 
 /* Una clave estable para señalar un ensayo: volumen, carpeta y nombre. No
  * sirve el índice solo, porque mover o borrar otro ensayo lo correría. */
@@ -852,7 +857,7 @@ function materialesPintar() {
     : '';
 
   $('mtFicha').innerHTML = `<h4>${m.n}</h4>` + caja + dibujo +
-    `<p class="desc">${m.d}</p>` + gradosHtml(m) + tablaRef(m) + comparacion(fs, m, mios);
+    `<p class="desc">${m.d}</p>` + gradosHtml(m) + tablaRef(m) + comparacion(fs, m);
 }
 
 /* La barra de grados, con el mismo reparto que la de almacenamiento de un
@@ -893,40 +898,46 @@ function tablaRef(m) {
 /* La comparación. Para cada ensayo propio se busca el intervalo que le
  * corresponde: si el ensayo es C, el de la tensión del líquido; si no, el
  * de la pareja líquido-superficie, que hace falta conocer las dos. */
-function comparacion(fs, m, mios) {
-  const extra = mtExtra.map(k => {
+function comparacion(fs, m) {
+  /* Nada por defecto.
+   *
+   * Antes se listaban solos todos los ensayos etiquetados con el material, y
+   * entonces el botón de añadir y el de quitar no tenían sentido: quitabas
+   * algo que no habías puesto. Ahora la comparación empieza vacía y solo
+   * contiene lo que se mete a mano, así que lo que hay ahí es exactamente lo
+   * que alguien decidió comparar, y se queda hasta que lo quite. */
+  const claves = mtExtra[mtClave()] || [];
+  const fichas = claves.map(k => {
     const r = porClave(fs, k);
-    return r && !mios.some(x => x.r === r) ? { r, val: valorDe(r), manual: true } : null;
-  }).filter(x => x && x.val);
-  const todos = mios.concat(extra);
+    const val = r && valorDe(r);
+    return val ? { k, r, val } : null;
+  }).filter(Boolean);
 
-  let h = '<h5>Tus ensayos frente a la base</h5>';
-  if (!todos.length) {
-    h += '<p class="pista">Todavía no has guardado ningún ensayo con este ' +
-      'material. En cuanto guardes uno, aparecerá aquí junto al valor de literatura.</p>';
+  let h = '<h5>Comparar con tus ensayos</h5>';
+  if (!fichas.length) {
+    /* El hueco punteado: dice dónde va a aparecer lo que falta. Un espacio
+     * en blanco no se distingue de algo que no cargó. */
+    h += '<div class="hueco-comp">Aquí van los ensayos que elijas comparar con ' +
+      'el valor de literatura. Toca el botón de abajo para añadir el primero.</div>';
   } else {
-    h += todos.map(({ r, val, manual }) => {
+    h += fichas.map(({ k, r, val }) => {
       const e = r.etiquetas || {};
       const ref = r.ensayo === 'C'
         ? (buscarMaterial('liquido', e.liquido) || {}).rango
         : referencia(e.liquido, e.superficie);
-      const cab = `<div class="cab-comp"><b>${r.nombre}</b>` +
-        `<span>${r.ensayo} · ${e.liquido || '—'} sobre ${e.superficie || '—'}` +
-        (manual ? ' · añadido a mano' : '') + '</span></div>';
+      const cab = '<div class="cab-comp"><b>' + r.nombre + '</b>' +
+        `<span>${r.ensayo} · ${e.liquido || '—'} sobre ${e.superficie || '—'}</span>` +
+        `<button class="quitar" data-accion="mtQuitarExtra" data-k="${k}"` +
+        ` aria-label="Quitar de la comparación">×</button></div>`;
       const med = `<div class="medido"><b>${dec(val.n, 2)}</b><span>${val.u} medido</span></div>`;
-      return `<div class="comp${manual ? ' manual' : ''}">` + cab + med +
+      return '<div class="comp">' + cab + med +
         (ref ? barraRef(val.n, ref[0], ref[1], val.u)
              : '<p class="pista">La base no tiene valor de referencia para esa ' +
                'pareja, así que no hay con qué contrastarlo.</p>') + '</div>';
     }).join('');
   }
-  /* El botón: la comparación automática solo alcanza a los ensayos ETIQUETADOS
-   * con este material, y un ensayo sin etiquetar o etiquetado de otra forma
-   * queda fuera sin que se sepa por qué. Con el botón se elige a mano. */
   return h + '<button class="btn secundario ancho" data-accion="mtComparar">' +
-    `Comparar con un ensayo…</button>` +
-    (mtExtra.length ? '<button class="btn plano ancho" data-accion="mtQuitarExtra">' +
-      'Quitar los añadidos a mano</button>' : '');
+    (fichas.length ? 'Añadir otro ensayo…' : 'Elegir un ensayo…') + '</button>';
 }
 
 /* ------------------------------------------------------------- acciones */
@@ -976,14 +987,29 @@ Object.assign(ACCIONES, {
   barArchivos: archivosAbrir,
   barMateriales: () => materialesAbrir('liquido', null),
   mtCerrar: () => $('mtCapa').classList.remove('on'),
-  mtIr: b => { mtEje = b.dataset.e; mtSel = b.dataset.n; mtGrado = 0; materialesPintar(); },
+  mtIr: b => {
+    /* Volver a tocar el que ya está abierto no hace nada: repintar le
+     * devolvería el desplazamiento al principio sin que nadie lo pidiera. */
+    if (b.dataset.e === mtEje && b.dataset.n === mtSel) return;
+    mtEje = b.dataset.e; mtSel = b.dataset.n; mtGrado = 0;
+    materialesPintar();
+    /* Ficha nueva, al principio. Si no, se abre a la altura a la que se
+     * quedó la anterior, en mitad de un párrafo que no es el suyo. */
+    $('mtFicha').scrollTop = 0;
+  },
   mtPestana: b => {
     mtEje = b.dataset.e; mtGrado = 0;
     mtSel = (DB[mtEje][0] || {}).n || null;
     materialesPintar();
   },
   mtGradoIr: b => { mtGrado = +b.dataset.i; materialesPintar(); },
-  mtQuitarExtra: () => { mtExtra = []; materialesPintar(); },
+  demoCargar: () => { ejemplosCargar(); burbuja('Cargados los ensayos de ejemplo'); },
+  demoVaciar: () => { fsGuardar(fsVacio()); burbuja('Memoria vacía'); },
+  mtQuitarExtra: b => {
+    const k = mtClave();
+    mtExtra[k] = (mtExtra[k] || []).filter(x => x !== b.dataset.k);
+    materialesPintar();
+  },
   /* Comparar: el explorador entero otra vez, en su tercer modo. Los ensayos
    * del material que se está mirando suben arriba del todo y se marcan, que es
    * lo que casi siempre se busca, pero el resto sigue ahí: si no estuviera,
@@ -992,8 +1018,10 @@ Object.assign(ACCIONES, {
   mtComparar: () => {
     const m = buscarMaterial(mtEje, mtSel);
     if (!m) return;
+    const clave = mtClave();
     archivosAbrir('comparar', k => {
-      if (!mtExtra.includes(k)) mtExtra.push(k);
+      mtExtra[clave] = mtExtra[clave] || [];
+      if (!mtExtra[clave].includes(k)) mtExtra[clave].push(k);
       materialesPintar();
     }, { eje: mtEje, nombre: m.n });
   },
@@ -1164,3 +1192,71 @@ Object.assign(ACCIONES, {
     if ($('gdCapa').classList.contains('on')) guardarPintar();
   }
 });
+
+/* ---------------------------------------------------------------------------
+ * Ensayos de ejemplo — SOLO para la página de demostración
+ *
+ * No existen en el equipo: allí la memoria arranca vacía y se llena midiendo.
+ * Están aquí porque un explorador sin archivos no se puede juzgar, y con dos
+ * ensayos de agua tampoco: hacen falta repeticiones, varias superficies, algún
+ * ensayo sin etiquetar y alguno claramente fuera de intervalo para ver que la
+ * comparación lo marca.
+ * ------------------------------------------------------------------------ */
+const EJEMPLOS = [
+  // líquido, superficie, ensayo, θ medido, día, carpeta
+  ['Agua destilada',  'Vidrio limpio',    'A', 22.40, 2, 'Agua · vidrio'],
+  ['Agua destilada',  'Vidrio limpio',    'A', 24.10, 2, 'Agua · vidrio'],
+  ['Agua destilada',  'Vidrio limpio',    'A', 21.80, 3, 'Agua · vidrio'],
+  ['Agua destilada',  'Vidrio limpio',    'A', 38.60, 3, 'Agua · vidrio'],  // fuera: placa sucia
+  ['Agua destilada',  'Vidrio limpio',    'A', 23.05, 4, 'Agua · vidrio'],
+  ['Agua destilada',  'PTFE',             'A', 109.20, 4, 'Agua · PTFE'],
+  ['Agua destilada',  'PTFE',             'A', 111.70, 5, 'Agua · PTFE'],
+  ['Agua destilada',  'PTFE',             'A', 107.90, 5, 'Agua · PTFE'],
+  ['Agua destilada',  'PTFE',             'B',  96.30, 6, 'Agua · PTFE'],   // fuera: histéresis
+  ['Agua destilada',  'Parafilm M',       'A', 104.50, 6, null],
+  ['Agua destilada',  'Acrílico (PMMA)',  'A',  70.10, 7, null],
+  ['Agua destilada',  'Poliestireno',     'A',  87.40, 7, null],
+  ['Glicerol',        'Vidrio limpio',    'A',  19.60, 8, 'Otros líquidos'],
+  ['Glicerol',        'PTFE',             'A', 100.80, 8, 'Otros líquidos'],
+  ['Etilenglicol',    'Vidrio limpio',    'A',  27.30, 9, 'Otros líquidos'],
+  ['Etilenglicol',    'PTFE',             'A',  78.20, 9, 'Otros líquidos'],   // fuera: 85–95
+  ['Diyodometano',    'Vidrio limpio',    'A',  36.90, 10, 'Otros líquidos'],
+  ['Isopropanol',     'Vidrio limpio',    'A',   6.40, 10, 'Otros líquidos'],
+  ['Formamida',       'PTFE',             'A',  92.10, 11, 'Otros líquidos'],
+  ['Agua destilada',  '',                 'C',  72.63, 11, null],              // tensión, no ángulo
+  ['Agua destilada',  '',                 'C',  70.10, 12, null],              // fuera de 72,6–73,0
+  ['Acetona',         '',                 '',   31.20, 12, null],              // sin etiquetar bien
+];
+
+function ejemplosCargar() {
+  const fs = fsVacio();
+  const pad = n => String(n).padStart(2, '0');
+  let k = 0;
+  for (const [liq, sup, ens, th, dia, car] of EJEMPLOS) {
+    k++;
+    const e = ens || 'A';
+    const hora = `2026-11-${pad(dia)} ${pad(8 + (dia % 9))}:${pad((dia * 7) % 60)}`;
+    /* Una curva plausible: sube deprisa y se asienta en el valor medido. */
+    const serie = [];
+    for (let i = 0; i < 24; i++)
+      serie.push(+(th * (1 - Math.exp(-i / 3.2)) + Math.sin(i) * 0.22).toFixed(2));
+    const esC = e === 'C';
+    const u = esC ? 'mN/m' : '°';
+    const r = {
+      /* El minuto sale del contador y no del día: dos ensayos del mismo día
+       * tendrían el mismo nombre, y en el explorador no se distinguirían. */
+      nombre: `${e}_202611${pad(dia)}_${pad(9 + (k % 9))}${pad((k * 7) % 60)}`,
+      ensayo: e, fecha: hora, cuadros: 100 + (dia * 7) % 60,
+      camara: 'Microscopio USB', umPx: 5.21, an: 1920, al: 1080,
+      etiquetas: { liquido: ens ? liq : '', superficie: sup, otras: [] },
+      resumen: [[esC ? 'γ' : 'θ', dec(th, 2) + ' ' + u]],
+      serie, valor: { n: th, u },
+      csv: `# liquido=${liq}\n# superficie=${sup}\ncaptura,theta\n` +
+        serie.map((v, i) => `${i},${v.toFixed(2)}`).join('\n') + '\n'
+    };
+    const v = fs.vol.interno;
+    if (car) { (v.carpetas[car] = v.carpetas[car] || []).push(r); }
+    else v.raiz.push(r);
+  }
+  fsGuardar(fs);
+}

@@ -588,7 +588,17 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .btn.ancho{width:100%;margin-top:var(--e-3)}
 .btn.plano{background:transparent;box-shadow:none;color:var(--tinta-suave);
   font-size:var(--t-s);margin-top:4px}
-.comp.manual{box-shadow:inset 0 0 0 2px var(--info-borde)}
+/* El hueco de la comparacion: misma caja, pero punteada y apagada. Dice
+   donde va a aparecer lo que falta; un blanco no se distingue de un fallo. */
+.hueco-comp{border:2px dashed var(--linea);border-radius:var(--r-l);
+  padding:var(--e-4);color:var(--tinta-tenue);font-size:var(--t-s);
+  line-height:1.4;text-align:center}
+.cab-comp{position:relative;padding-right:calc(var(--toque-min) * .8)}
+.cab-comp .quitar{position:absolute;top:-6px;right:-6px;border:0;background:transparent;
+  color:var(--tinta-tenue);font-size:var(--t-l);line-height:1;cursor:pointer;
+  width:calc(var(--toque-min) * .7);height:calc(var(--toque-min) * .7);
+  border-radius:50%;font-family:var(--letra)}
+.cab-comp .quitar:active{background:var(--campo);color:var(--tinta)}
 /* Modo comparar: se marcan los que llevan el material que se está mirando. */
 /* El explorador se abre DESDE la ficha de materiales y desde la de guardar,
    nunca al reves, asi que cuando esta abierto va por encima de las dos. */
@@ -996,6 +1006,13 @@ responde la interfaz en condiciones distintas.</p>
     <span style="color:var(--tinta-tenue);font-size:14px;margin-left:8px">Velocidad</span>
     <button class="btn secundario" id="vel1">1&times;</button>
     <button class="btn secundario" id="vel3">3&times;</button>
+  </div>
+  <div class="fila">
+    <span style="color:var(--tinta-tenue);font-size:14px">Memoria</span>
+    <button class="btn secundario" id="demoCargar">Cargar 22 ensayos de ejemplo</button>
+    <button class="btn secundario" id="demoVaciar">Vaciar</button>
+    <span class="nota" style="margin-left:8px">Se cargan solos la primera vez.
+      En el equipo la memoria arranca vacía.</span>
   </div>
   <p class="nota" id="notaOptica"></p>
 </section>

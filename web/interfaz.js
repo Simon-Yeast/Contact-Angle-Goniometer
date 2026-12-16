@@ -990,6 +990,7 @@ function iniciar() {
   for (const [id, a, d] of [['opUsb', 'optica', { op: 'usb' }], ['opBaja', 'optica', { op: 'usb640' }],
       ['vel1', 'velocidad', { v: 1 }], ['vel3', 'velocidad', { v: 3 }],
       ['axUsbConectar', 'usbConectar', {}], ['axUsbQuitar', 'usbQuitar', {}],
+      ['demoCargar', 'demoCargar', {}], ['demoVaciar', 'demoVaciar', {}],
       ['prepVolver', 'prepVolver', {}], ['prepIniciar', 'prepIniciar', {}],
       ['curPausa', 'curPausa', {}], ['curParar', 'curParar', {}],
       ['finRepetir', 'finRepetir', {}], ['finInicio', 'finInicio', {}],
@@ -1004,6 +1005,15 @@ function iniciar() {
   aplicarEscala();
   notaOptica();
   $('vel1').className = 'btn';
+  /* Solo en la página de demostración: si la memoria está vacía se cargan
+   * los ensayos de ejemplo, para que el explorador se pueda juzgar sin tener
+   * que medir veinte veces antes. En el equipo esta función no existe. */
+  if (typeof ejemplosCargar === 'function' && $('demoCargar')) {
+    const fs = fsLeer();
+    const n = Object.values(fs.vol)
+      .reduce((a, v) => a + todasLasListas(v).reduce((b, l) => b + l.length, 0), 0);
+    if (!n) ejemplosCargar();
+  }
   montarInicio();
   medirPrecision();
 }

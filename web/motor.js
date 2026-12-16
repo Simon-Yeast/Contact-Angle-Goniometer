@@ -248,7 +248,17 @@ function render(ctx, esc, opt, ss) {
 
   const im = ctx.getImageData(0, 0, W, H);
   const d = im.data;
-  let semilla = 12345;
+  /* La semilla AVANZA con cada cuadro. Antes era 12345 fija, así que todos
+   * los cuadros de todos los ensayos llevaban exactamente el mismo ruido:
+   * promediar N cuadros no lo bajaba, y cualquier sesgo que el ruido
+   * introdujera era perfectamente repetible. Sigue siendo determinista
+   * —mismo contador, misma secuencia— pero ahora cada cuadro es
+   * independiente, que es lo que hace un sensor de verdad.
+   *
+   * 2654435761 es el primo de Knuth para dispersar enteros consecutivos:
+   * sin él, semillas 1, 2, 3 dan primeras muestras casi iguales. */
+  render.cuadro = (render.cuadro || 0) + 1;
+  let semilla = (12345 ^ Math.imul(render.cuadro, 2654435761)) & 0x7fffffff;
   for (let i = 0; i < d.length; i += 4) {
     semilla = (semilla * 1103515245 + 12345) & 0x7fffffff;
     const n = ((semilla / 0x7fffffff) - 0.5) * 2 * opt.ruido * 1.7;

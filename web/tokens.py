@@ -78,6 +78,15 @@ CLARO = {
     # sin cansar la vista, que es lo que hacen las aplicaciones de cámara
     "visor": "#101C21", "visor-borde": "#24383F",
     "geo-medido": "#FF4FA3", "geo-ref": "#FFB01F", "geo-halo": "#0A1418",
+
+    # Izquierda y derecha tienen color propio, y hacen falta DOS pares: el
+    # visor es oscuro y el panel de cifras es claro, asi que el mismo tono
+    # necesita una version brillante para la linea sobre la imagen y una
+    # oscura para el numero sobre papel. Lo que liga las dos no es el codigo
+    # exacto sino el tono: azul a la izquierda, verde azulado a la derecha.
+    "geo-izq": "#6E8BFF", "geo-der": "#2FD9C3",
+    "lado-izq": "#3B4AAE", "lado-der": "#0E6E7A",
+    "lado-izq-nube": "#EEF0FE", "lado-der-nube": "#E6F5F7",
 }
 
 OSCURO = {
@@ -95,6 +104,9 @@ OSCURO = {
 
     "visor": "#0A1317", "visor-borde": "#1C2E35",
     "geo-medido": "#FF6FB4", "geo-ref": "#FFC04A", "geo-halo": "#050C0F",
+    "geo-izq": "#8CA3FF", "geo-der": "#4DE4D0",
+    "lado-izq": "#8A97F0", "lado-der": "#26BFCF",
+    "lado-izq-nube": "#1B1F3A", "lado-der-nube": "#0F3138",
 }
 
 # --------------------------------------------------------------- medidas

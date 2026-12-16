@@ -388,9 +388,18 @@ const GAMMA_TABLA = 0.0728;
 
 const PANELES = {
   A: {
-    principal: (s, m) => [
-      ['θ izquierda', m && m.valido ? dec(m.thetaIzq, 2) + '°' : '—'],
-      ['θ derecha', m && m.valido ? dec(m.thetaDer, 2) + '°' : '—']],
+    /* El ensayo A mide el MISMO ángulo en los dos lados, y cuál es depende
+     * de la fase: mientras la gota crece la línea de contacto avanza, y al
+     * encogerse retrocede. Así que el rótulo lo dice y lleva su variable,
+     * en vez de un «θ izquierda» que no se encuentra en ninguna literatura. */
+    principal: (s, m) => {
+      const r = s.fase === 'retroceso'
+        ? ['Retroceso izq. (θ<sub>R</sub>)', 'Retroceso der. (θ<sub>R</sub>)']
+        : ['Avance izq. (θ<sub>A</sub>)', 'Avance der. (θ<sub>A</sub>)'];
+      return [
+        [r[0], m && m.valido ? dec(m.thetaIzq, 2) + '°' : '—', 'izq'],
+        [r[1], m && m.valido ? dec(m.thetaDer, 2) + '°' : '—', 'der']];
+    },
     segundos: [
       ['Asimetría', (s, m) => m && m.valido ? dec(m.asimetria, 2) + '°' : null],
       ['Ancho de base', (s, m) => m && m.valido ? dec(m.baseMm, 3) + ' mm' : null],
@@ -414,9 +423,14 @@ const PANELES = {
      * ensayo A, que es simétrico, sí son izquierda y derecha, porque ahí los
      * dos miden lo mismo y su diferencia es la comprobación. */
     segundos: [
-      ['Avance (θ<sub>A</sub>)', (s, m) => m && m.valido ? dec(m.thetaIzq, 2) + '°' : null],
-      ['Retroceso (θ<sub>R</sub>)', (s, m) => m && m.valido ? dec(m.thetaDer, 2) + '°' : null],
-      ['Asimetría', (s, m) => m && m.valido ? dec(m.asimetria, 2) + '°' : null],
+      ['Avance (θ<sub>A</sub>)', (s, m) => m && m.valido ? dec(m.thetaIzq, 2) + '°' : null, 'izq'],
+      ['Retroceso (θ<sub>R</sub>)', (s, m) => m && m.valido ? dec(m.thetaDer, 2) + '°' : null, 'der'],
+      /* Aquí NO va asimetría: al inclinar, θ_A siempre es el mayor, así que
+       * |θ_A − θ_R| es exactamente la histéresis que ya está más abajo, y la
+       * pantalla mostraba el mismo número dos veces. El volumen sí dice algo
+       * que no está en ningún otro sitio: que la dosis depositada fue la que
+       * se pidió. */
+      ['Volumen', s => dec(s.volumenUl, 2) + ' µL'],
       ['Micropasos', s => String(Math.round(s.inclinacionDeg / 0.0375))],
       ['Residuo', (s, m) => m && m.valido ? dec(m.rms, 3) + ' px' : null],
       /* La histéresis es el resultado físico del ensayo B y no estaba a la
@@ -430,8 +444,8 @@ const PANELES = {
       ['Tensión superficial (γ)', m && m.valido && m.gamma ? dec(m.gamma * 1000, 2) + ' mN/m' : '—'],
       ['Factor de forma (S)', m && m.valido ? dec(m.S, 4) : '—']],
     segundos: [
-      ['Diámetro d<sub>e</sub>', (s, m) => m && m.valido ? dec(m.de, 3) + ' mm' : null],
-      ['Diámetro d<sub>s</sub>', (s, m) => m && m.valido ? dec(m.ds, 3) + ' mm' : null],
+      ['Diámetro d<sub>e</sub>', (s, m) => m && m.valido ? dec(m.de, 3) + ' mm' : null, 'izq'],
+      ['Diámetro d<sub>s</sub>', (s, m) => m && m.valido ? dec(m.ds, 3) + ' mm' : null, 'der'],
       ['Volumen', s => dec(s.volumenUl, 2) + ' µL'],
       ['Alto ÷ ancho', (s, m) => m && m.altoPx && m.dePx
         ? [dec(m.altoPx / m.dePx, 2), m.altoPx / m.dePx < 1] : null],
@@ -451,10 +465,12 @@ const PANELES = {
  * porque ésos son los colores de estado del resto de la interfaz. Dos tonos
  * que no se usan para nada más, tres formas de trazo, y la leyenda debajo. */
 const LEYENDAS = {
-  sesil: [['var(--geo-medido)', 'solid', 'contorno y tangentes'],
+  sesil: [['var(--geo-medido)', 'solid', 'contorno medido'],
+          ['var(--geo-izq)', 'solid', 'izquierda'],
+          ['var(--geo-der)', 'solid', 'derecha'],
           ['var(--geo-ref)', 'dashed', 'línea base']],
-  pendiente: [['var(--geo-medido)', 'solid', 'de'],
-              ['var(--geo-ref)', 'solid', 'ds'],
+  pendiente: [['var(--geo-izq)', 'solid', 'd<sub>e</sub>'],
+              ['var(--geo-der)', 'solid', 'd<sub>s</sub>'],
               ['var(--tinta-tenue)', 'dashed', 'ápice']]
 };
 
@@ -463,11 +479,16 @@ function montarCurso() {
   montarVisor(e.clave);
   app.roi = null;
   const pr = P.principal({ volumenUl: 0, inclinacionDeg: 0 }, null);
-  $('principal').innerHTML = pr.map(([r]) =>
-    `<div class="tarjeta"><div class="rotulo">${griego(r)}</div>` +
+  /* El lado tiñe la tarjeta con el mismo tono que su línea en el visor:
+   * azul la izquierda, verde azulado la derecha. Es lo único que dice de un
+   * vistazo cuál número corresponde a cuál línea. */
+  $('principal').innerHTML = pr.map(([r, , lado]) =>
+    `<div class="tarjeta${lado ? ' lado-' + lado : ''}">` +
+    `<div class="rotulo">${griego(r)}</div>` +
     `<div class="cifra${pr.length > 1 ? ' doble' : ''}">—</div></div>`).join('');
-  $('secundarios').innerHTML = P.segundos.map(([r]) =>
-    `<div><div class="rotulo">${griego(r)}</div>` +
+  $('secundarios').innerHTML = P.segundos.map(([r, , lado]) =>
+    `<div${lado ? ' class="lado-' + lado + '"' : ''}>` +
+    `<div class="rotulo">${griego(r)}</div>` +
     `<div class="v apagado">—</div></div>`).join('');
   $('leyenda').innerHTML = LEYENDAS[P.leyenda].map(([c, e2, t]) =>
     `<span><i style="border-top-color:${c};border-top-style:${e2}"></i>${t}</span>`).join('');
@@ -552,7 +573,12 @@ const FASES = {
 function pintarPanel(st, m) {
   const P = PANELES[app.ensayo.clave];
   const pr = P.principal(st, m), cel = $('principal').children;
-  pr.forEach(([, v], i) => { if (cel[i]) cel[i].querySelector('.cifra').textContent = v; });
+  pr.forEach(([r, v], i) => {
+    if (!cel[i]) return;
+    cel[i].querySelector('.cifra').textContent = v;
+    const rot = cel[i].querySelector('.rotulo'), nuevo = griego(r);
+    if (rot.innerHTML !== nuevo) rot.innerHTML = nuevo;
+  });
   const sec = $('secundarios').children;
   P.segundos.forEach(([, f], i) => {
     let r;
@@ -578,6 +604,8 @@ function encima(m, opt, clave, v) {
   const css = getComputedStyle(document.documentElement);
   const MED = css.getPropertyValue('--geo-medido').trim() || '#FF4FA3';
   const REF = css.getPropertyValue('--geo-ref').trim() || '#FFB01F';
+  const IZQ = css.getPropertyValue('--geo-izq').trim() || '#6E8BFF';
+  const DER = css.getPropertyValue('--geo-der').trim() || '#2FD9C3';
   const HALO = css.getPropertyValue('--geo-halo').trim() || '#0A1418';
 
   const traza = (f, color, ancho, guion) => {
@@ -591,9 +619,9 @@ function encima(m, opt, clave, v) {
   if (clave === 'C') {
     if (!m.valido) return;
     traza(() => { c.moveTo(X(m.izqEq), Y(m.yEq)); c.lineTo(X(m.izqEq + m.dePx), Y(m.yEq)); },
-      MED, 3);
+      IZQ, 3);
     traza(() => { c.moveTo(X(m.izqS), Y(m.yS)); c.lineTo(X(m.izqS + m.dsPx), Y(m.yS)); },
-      REF, 3);
+      DER, 3);
     traza(() => { c.moveTo(0, Y(m.yApice)); c.lineTo(LA, Y(m.yApice)); },
       '#8FA6AD', 1.6, [7, 6]);
     return;
@@ -611,13 +639,25 @@ function encima(m, opt, clave, v) {
       c.fillRect(X(m.pts[2 * i]) - 1, Y(m.pts[2 * i + 1]) - 1, 2.8, 2.8);
   }
   if (m.valido) {
-    const L = LA * 0.16;
-    for (const [xc, th, s] of [[m.xIzq, m.thetaIzq, 1], [m.xDer, m.thetaDer, -1]]) {
-      const a = th * Math.PI / 180;
+    const L = LA * 0.16, RA = LA * 0.075;
+    for (const [xc, th, s, col] of [[m.xIzq, m.thetaIzq, 1, IZQ],
+                                    [m.xDer, m.thetaDer, -1, DER]]) {
+      const a = th * Math.PI / 180, px = X(xc), py = Y(m.yBase);
+      /* El arco entre la línea base y la tangente. Es lo que convierte dos
+       * rectas que se cruzan en un ángulo que se ve: sin él hay que
+       * imaginarlo. Va por dentro, con el mismo tono que su tangente.
+       *
+       * El lienzo tiene la Y hacia abajo, así que un ángulo que sube es
+       * negativo en coordenadas de canvas, y el lado derecho se recorre al
+       * revés: de ahí el signo y el booleano de sentido. */
       traza(() => {
-        c.moveTo(X(xc), Y(m.yBase));
-        c.lineTo(X(xc) + s * L * Math.cos(a), Y(m.yBase) - L * Math.sin(a));
-      }, MED, 3.4);
+        if (s > 0) c.arc(px, py, RA, -a, 0);
+        else c.arc(px, py, RA, Math.PI, Math.PI + a);
+      }, col, 2.2);
+      traza(() => {
+        c.moveTo(px, py);
+        c.lineTo(px + s * L * Math.cos(a), py - L * Math.sin(a));
+      }, col, 3.4);
     }
   }
 }

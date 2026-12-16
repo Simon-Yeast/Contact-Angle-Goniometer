@@ -150,6 +150,17 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
   padding:0;font-size:var(--t-xl);line-height:1}
 #pantalla .btn.icono svg{width:52%;height:52%;fill:none;stroke:currentColor;
   stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+/* El lado tiñe la tarjeta: barra lateral del color de su línea en el visor,
+   fondo muy suave y la cifra en el tono oscuro del mismo matiz. El fondo
+   solo es un velo: a plena saturacion compite con el valor. */
+#pantalla .tarjeta.lado-izq{border-left:5px solid var(--lado-izq);background:var(--lado-izq-nube)}
+#pantalla .tarjeta.lado-der{border-left:5px solid var(--lado-der);background:var(--lado-der-nube)}
+#pantalla .tarjeta.lado-izq .cifra{color:var(--lado-izq)}
+#pantalla .tarjeta.lado-der .cifra{color:var(--lado-der)}
+#secundarios .lado-izq{border-left:4px solid var(--lado-izq);padding-left:var(--e-2)}
+#secundarios .lado-der{border-left:4px solid var(--lado-der);padding-left:var(--e-2)}
+#secundarios .lado-izq .v{color:var(--lado-izq)}
+#secundarios .lado-der .v{color:var(--lado-der)}
 #pantalla .tuyo{font-style:normal;color:var(--pendiente-hondo);font-weight:var(--w-medio)}
 /* Un glifo DENTRO de un boton de texto. Va en em para que crezca con la
    letra del boton, y flex:none para que no lo encoja el texto de al lado. */
@@ -232,10 +243,12 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 #visor{width:500px;height:300px;border-radius:var(--r-m);background:var(--visor);
   position:relative;overflow:hidden;box-shadow:inset 0 0 0 2px var(--visor-borde)}
 #visor canvas{position:absolute;inset:0;display:block}
-#leyenda{display:flex;gap:var(--e-3);margin-top:var(--e-2);font-size:var(--t-xs);
-  color:var(--tinta-suave);align-items:center;white-space:nowrap}
-#leyenda i{display:inline-block;width:20px;height:0;border-top-width:3px;
-  border-top-style:solid;margin-right:6px;vertical-align:middle}
+/* Con cuatro entradas ya no cabe en una linea: envuelve en dos, que hay
+   sitio de sobra debajo del visor. */
+#leyenda{display:flex;flex-wrap:wrap;gap:4px var(--e-3);margin-top:var(--e-2);
+  font-size:var(--t-xs);color:var(--tinta-suave);align-items:center}
+#leyenda i{display:inline-block;width:16px;height:0;border-top-width:3px;
+  border-top-style:solid;margin-right:5px;vertical-align:middle}
 #leyenda span{white-space:nowrap}
 
 .cifra{font-family:var(--cifras);font-size:var(--t-3xl);font-weight:var(--w-cifra);
@@ -344,16 +357,33 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .btn.tecla.ancha{flex:1.6} .btn.tecla.espacio{flex:5;font-size:var(--t-s);
   color:var(--tinta-suave)}
 
-/* ---- explorador: filtros, arbol de volumenes, etiquetas y acciones ---- */
-.axfiltros{display:flex;align-items:center;gap:var(--e-2);padding:var(--e-2) 0;
+/* ---------------------------------------------- explorador de archivos ----
+   Reparto como el de un explorador de siempre: arbol estrecho a la
+   izquierda, la lista ocupando lo que sobra, y la ficha a la derecha. La
+   ficha ENSANCHA al elegir algo (con-sel) y se encoge al soltar, porque sin
+   nada elegido no tiene que robarle sitio a los nombres. */
+.axbarra{display:flex;align-items:center;gap:var(--e-2);padding:var(--e-2) 0;
   flex:none;min-width:0}
-.axfiltros .buscar{flex:0 0 30%;justify-content:flex-start}
+.axbarra .buscar{flex:0 0 26%;justify-content:flex-start;min-width:0}
+.axbarra #axRuta{font-size:var(--t-xs);color:var(--tinta-tenue);text-transform:uppercase;
+  letter-spacing:.05em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  margin-left:var(--e-2)}
 #axBuscaTexto{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #axBuscaTexto.vacio{color:var(--tinta-tenue);font-weight:var(--w-normal)}
-.chips{flex:1;min-width:0;display:flex;gap:var(--e-2);overflow-x:auto;padding-bottom:2px}
-/* Los chips son filtros, no mandos principales: se quedan por debajo del
-   toque minimo a proposito, porque a 9,2 mm cada uno la fila de filtros se
-   comia un tercio de la pantalla. Siguen midiendo mas de 7 mm de alto. */
+.btn.icono.chico{width:var(--toque-min);height:var(--toque-min);position:relative;padding:0}
+.btn.icono.chico svg{width:54%;height:54%;fill:none;stroke:currentColor;
+  stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#axFiltro b{position:absolute;top:3px;right:3px;font-size:calc(var(--t-xs) * .8);
+  background:var(--info);color:#fff;border-radius:999px;min-width:15px;line-height:15px}
+#axFiltro.on{box-shadow:inset 0 0 0 2px var(--info)}
+/* Apagado NO es invisible: el boton sigue ahi, en gris, para que se vea que
+   existe y que le falta elegir un archivo. */
+.axbarra .btn:disabled{opacity:.38;box-shadow:none}
+.panel-filtro{display:none;align-items:center;gap:var(--e-2);padding-bottom:var(--e-2)}
+.panel-filtro.on{display:flex}
+.chips{flex:1;min-width:0;display:flex;gap:var(--e-2);overflow-x:auto;padding-bottom:2px;
+  align-items:center}
+.chips.envuelve{flex-wrap:wrap;overflow:visible}
 .chip{flex:none;border:0;cursor:pointer;font-family:var(--letra);font-size:var(--t-s);
   min-height:calc(var(--toque-min) * .78);padding:0 var(--e-3);border-radius:var(--r-pildora);
   background:var(--nube);color:var(--tinta-suave);display:inline-flex;align-items:center;gap:6px}
@@ -361,42 +391,81 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
   box-shadow:inset 0 0 0 2px var(--info)}
 .chip i{font-style:normal;color:var(--tinta-tenue);font-size:calc(var(--t-s) * .88)}
 .chip.mas{background:transparent;box-shadow:inset 0 0 0 2px var(--nube);color:var(--tinta-tenue)}
-.volumen{display:flex;align-items:center;gap:8px;padding:var(--e-3) var(--e-2) var(--e-1);
-  font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;
-  color:var(--tinta-suave);font-weight:var(--w-medio);line-height:1.55}
-.volumen .eti{background:var(--ok-nube);color:var(--ok-hondo);border-radius:var(--r-pildora);
-  padding:1px 7px;letter-spacing:0;text-transform:none;margin-left:8px}
-.item.sangria{margin-left:var(--e-3)}
-#axCuerpo .col{display:flex;flex-direction:column;min-height:0;gap:var(--e-1)}
-.rutabar{flex:none;min-width:0;font-size:var(--t-xs);color:var(--tinta-tenue);
-  text-transform:uppercase;letter-spacing:.05em;padding:0 var(--e-2);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* Una linea por fila en el arbol y en la lista: con dos, los nombres largos
-   de carpeta partian y la fila crecia hasta cortar la de arriba. */
-#axArbol .tx b,#axArbol .tx span,#axLista .tx b,#axLista .tx span{
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
-.volumen{white-space:nowrap;overflow:visible;display:flex;align-items:center;
-  min-height:calc(var(--toque-min) * .85)}
-.volumen .nom{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.volumen .expulsar{min-height:var(--toque-min);padding:0 var(--e-2);font-size:var(--t-xs);
-  letter-spacing:0;text-transform:none}
-#axDetalle .etiquetas{display:flex;flex-wrap:wrap;gap:var(--e-2);background:none;padding:0}
-/* Las dos etiquetas van en una fila: apiladas, los cuatro campos del paso 2
-   sumaban mas de 600 px y empujaban Atras y Guardar fuera del panel. */
-.pareja{display:grid;grid-template-columns:1fr 1fr;gap:var(--e-3)}
-.pie.acciones{gap:var(--e-2);flex-wrap:nowrap}
-.pie.acciones .btn{padding:0 var(--e-3)}
-#axCuerpo{flex:1;min-height:0;display:grid;grid-template-columns:24% 36% 1fr;
-  gap:var(--e-3);padding-top:var(--e-3)}
-#axDetalle{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:var(--e-2)}
-#axDetalle>div{background:var(--superficie);border-radius:var(--r-m);padding:var(--e-1) var(--e-3);
-  box-shadow:var(--s-1)}
-/* Mas chico que en la pantalla de resultado a proposito: aqui estas
-   repasando un archivo, no leyendo la medida recien hecha desde lejos, y a
-   tamaño de resultado las tres cifras empujaban las etiquetas fuera. */
-#axDetalle b{display:block;font-family:var(--cifras);font-size:var(--t-m);
-  font-weight:var(--w-cifra)}
-#axDetalle>div.etiquetas{background:none;box-shadow:none;padding:var(--e-1) 0}
+
+#axCuerpo{flex:1;min-height:0;display:grid;gap:var(--e-3);
+  grid-template-columns:23% 1fr 26%;transition:none}
+#axCapa.con-sel #axCuerpo{grid-template-columns:20% 1fr 34%}
+.arbol,#axCuerpo .lista,.ficha{overflow-y:auto;min-height:0;background:var(--superficie);
+  border-radius:var(--r-m);box-shadow:var(--s-1);padding:var(--e-2)}
+.nodo{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;
+  cursor:pointer;text-align:left;font-family:var(--letra);font-size:var(--t-s);
+  color:var(--tinta);min-height:calc(var(--toque-min) * .82);padding:0 var(--e-2);
+  border-radius:var(--r-s)}
+.nodo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nodo .glifo{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;
+  stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--tinta-tenue)}
+.nodo.hijo{padding-left:var(--e-4)}
+.nodo.vol{font-weight:var(--w-medio)}
+/* El sitio donde estas, en azul. Antes era un gris que se confundia con el
+   fondo y habia que buscar en que carpeta estabas. */
+.nodo.sel{background:var(--info-nube);color:var(--info-hondo)}
+.nodo.sel .glifo{color:var(--info)}
+.nodo .expulsar{margin-left:auto;font-style:normal;color:var(--tinta-tenue);
+  padding:0 6px;font-size:var(--t-s)}
+#axLista .item.sel{background:var(--info-nube);box-shadow:inset 0 0 0 2px var(--info)}
+#axLista .item.sel .tx b{color:var(--info-hondo)}
+/* Un archivo que no escribio el equipo: se ve, se puede copiar y borrar,
+   pero se sabe de un vistazo que aqui no se abre. */
+#axLista .item.ajeno .tx b{color:var(--tinta-tenue);font-weight:var(--w-normal)}
+.ficha h4{margin:0 0 2px;font-size:var(--t-m);overflow-wrap:anywhere}
+.ficha .pista.centrada{display:flex;height:100%;align-items:center;text-align:center}
+.ficha .mini{width:100%;height:54px;display:block;margin:var(--e-2) 0}
+.ficha .dato{display:flex;justify-content:space-between;align-items:baseline;
+  gap:var(--e-2);padding:3px 0;border-bottom:1px solid var(--linea)}
+.ficha .dato b{font-family:var(--cifras);font-size:var(--t-m);font-weight:var(--w-cifra)}
+.ficha .dato span{font-size:var(--t-xs);color:var(--tinta-tenue);text-align:right}
+.ficha .etiquetas{display:flex;flex-wrap:wrap;gap:var(--e-2);margin:var(--e-2) 0}
+.ficha .tecnico{font-family:var(--cifras);font-size:calc(var(--t-xs) * .95);
+  color:var(--tinta-tenue);margin-bottom:var(--e-2);overflow-wrap:anywhere}
+.gdcuerpo{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;
+  gap:var(--e-3)}
+/* Los cuatro campos del guardado no cabian en 600 px y el liquido quedaba
+   cortado. Misma logica que el explorador: es una pantalla de administrar. */
+#gdCapa .cab h3{font-size:var(--t-m)}
+#gdCapa .cab .btn.icono{width:calc(var(--toque-min) * .86);height:calc(var(--toque-min) * .86)}
+#gdCapa .gdcuerpo{gap:var(--e-2)}
+#gdCapa .campo{padding:var(--e-1) var(--e-3)}
+#gdCapa .campo .rotulo{font-size:calc(var(--t-xs) * .92);margin-bottom:2px}
+#gdCapa .nombre{min-height:calc(var(--toque-min) * .84)}
+#gdCapa .chip{min-height:calc(var(--toque-min) * .68)}
+#gdCapa .pie{padding-top:var(--e-2)}
+
+/* ---- compactado del explorador ----
+   A escala fisica, la cabecera y la barra se comian 175 px de 600 y las
+   filas partian en dos lineas. Aqui todo lo de esta capa baja un escalon:
+   no es la pantalla de medir, donde se lee de pie y de lejos, sino una de
+   administrar, donde se lee de cerca. */
+#axCapa .cab h3{font-size:var(--t-m)}
+#axCapa .cab .btn.icono{width:calc(var(--toque-min) * .86);height:calc(var(--toque-min) * .86)}
+#axCapa .axbarra{padding:var(--e-1) 0;gap:6px}
+#axCapa .axbarra .btn.icono.chico{width:calc(var(--toque-min) * .88);
+  height:calc(var(--toque-min) * .88)}
+#axCapa .axbarra .buscar{flex:0 0 24%;min-height:calc(var(--toque-min) * .88)}
+#axLista .item{min-height:0;padding:var(--e-2) var(--e-3)}
+#axLista .tx b,#axLista .tx span{overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;display:block}
+#axLista .tx span{font-size:var(--t-xs)}
+.arbol .nodo{font-size:calc(var(--t-s) * .94)}
+.ficha{font-size:var(--t-s)}
+.ficha h4{font-size:var(--t-s);font-weight:var(--w-medio)}
+.ficha .dato b{font-size:var(--t-s)}
+.ficha .dato span{font-size:calc(var(--t-xs) * .92);line-height:1.25}
+.ficha .chip{min-height:calc(var(--toque-min) * .66);font-size:var(--t-xs)}
+.ficha .mini{height:44px}
+
+#vcTexto{flex:1;min-height:0;overflow:auto;background:var(--campo);border-radius:var(--r-m);
+  padding:var(--e-3);font-family:var(--cifras);font-size:var(--t-xs);
+  line-height:1.5;white-space:pre;margin:0}
 #axDetalle span{font-size:var(--t-xs);color:var(--tinta-suave)}
 #axDetalle pre{margin:0;font-family:var(--cifras);font-size:calc(var(--t-xs) * .88);
   color:var(--tinta-suave);background:var(--campo);border-radius:var(--r-m);
@@ -534,45 +603,32 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
   <div class="capa" id="gdCapa">
     <div class="cab">
       <h3>Guardar el ensayo</h3>
+      <span class="pista" id="gdDonde"></span>
       <div class="crece"></div>
-      <span id="gdPaso" class="pista"></span>
       <button class="btn secundario icono" data-accion="gdCerrar" aria-label="Cerrar">
         <span class="equis"></span></button>
     </div>
-    <div class="cuerpo-capa paso" id="gdUno">
-      <div class="lista" id="gdCarpetas"></div>
-      <div class="pie">
-        <button class="btn secundario compacto" data-accion="gdNueva">Nueva carpeta</button>
-        <div class="crece"></div>
-        <button class="btn" data-accion="gdSiguiente">Siguiente</button>
+    <div class="gdcuerpo">
+      <div class="campo">
+        <div class="rotulo">Nombre</div>
+        <button class="btn secundario nombre" data-accion="gdNombre"><span id="gdNombre"></span></button>
+      </div>
+      <div class="campo">
+        <div class="rotulo">Dónde</div>
+        <div class="chips envuelve" id="gdSitios"></div>
+      </div>
+      <div class="campo">
+        <div class="rotulo">Superficie</div>
+        <div class="chips envuelve" id="gdSup"></div>
+      </div>
+      <div class="campo">
+        <div class="rotulo">Líquido</div>
+        <div class="chips envuelve" id="gdLiq"></div>
       </div>
     </div>
-    <div class="cuerpo-capa paso" id="gdDos">
-      <div class="campo">
-        <div class="rotulo">Carpeta</div>
-        <div class="valor" id="gdDestino"></div>
-      </div>
-      <div class="campo pulsable">
-        <div class="rotulo">Nombre del archivo</div>
-        <button class="btn secundario nombre" data-accion="gdNombre">
-          <span id="gdNombre"></span><span class="ext">.csv</span></button>
-      </div>
-      <div class="pareja">
-        <div class="campo pulsable">
-          <div class="rotulo">Líquido</div>
-          <button class="btn secundario nombre" data-accion="gdLiquido"><span id="gdLiquido"></span></button>
-        </div>
-        <div class="campo pulsable">
-          <div class="rotulo">Superficie</div>
-          <button class="btn secundario nombre" data-accion="gdSuperficie"><span id="gdSuperficie"></span></button>
-        </div>
-      </div>
+    <div class="pie">
       <div class="crece"></div>
-      <div class="pie">
-        <button class="btn secundario compacto" data-accion="gdAtras">Atrás</button>
-        <div class="crece"></div>
-        <button class="btn" data-accion="gdConfirmar">Guardar</button>
-      </div>
+      <button class="btn" data-accion="gdConfirmar">Guardar</button>
     </div>
   </div>
 
@@ -584,31 +640,49 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
       <button class="btn secundario icono" data-accion="axCerrar" aria-label="Cerrar">
         <span class="equis"></span></button>
     </div>
-    <div class="axfiltros">
+    <div class="axbarra">
       <button class="btn secundario compacto buscar" data-accion="axBuscar">
         <svg class="glifo" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/>
         <path d="M15.4 15.4 20.5 20.5"/></svg><span id="axBuscaTexto"></span></button>
+      <button class="btn secundario icono chico" id="axFiltro" data-accion="axFiltro"
+        aria-label="Filtrar y ordenar">
+        <svg viewBox="0 0 24 24"><path d="M3.5 7h17"/><path d="M6.5 12h11"/><path d="M10 17h4"/></svg>
+        <b id="axFiltroN"></b></button>
+      <span id="axRuta"></span>
+      <div class="crece"></div>
+      <button class="btn secundario icono chico" id="axNueva" data-accion="axNueva" aria-label="Nueva carpeta">
+        <svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v6.5A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/></svg></button>
+      <button class="btn secundario icono chico" id="axDuplicar" data-accion="axDuplicar" aria-label="Duplicar">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="14" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V9"/></svg></button>
+      <button class="btn secundario icono chico" id="axCopiar" data-accion="axCopiar" aria-label="Copiar">
+        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11.5" height="11.5" rx="2"/><path d="M15 5.5H5.5A1.5 1.5 0 0 0 4 7v9"/></svg></button>
+      <button class="btn secundario icono chico" id="axMover" data-accion="axMover" aria-label="Mover">
+        <svg viewBox="0 0 24 24"><path d="M4 12h12"/><path d="M12 7.5 16.5 12 12 16.5"/><path d="M20 5v14"/></svg></button>
+      <button class="btn secundario icono chico" id="axPegar" data-accion="axPegar" aria-label="Pegar">
+        <svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9.5 5V3.6h5V5"/><path d="M9.5 12h5"/><path d="M9.5 16h5"/></svg></button>
+      <button class="btn peligro icono chico" id="axBorrar" data-accion="axBorrar" aria-label="Borrar">
+        <svg viewBox="0 0 24 24"><path d="M4.5 6.5h15"/><path d="M9.5 6.5V4.6h5v1.9"/><path d="M6.5 6.5 7.5 20h9l1-13.5"/></svg></button>
+    </div>
+    <div class="panel-filtro" id="axPanelFiltro">
       <div class="chips" id="axChips"></div>
-      <button class="btn texto compacto" id="axLimpiar" data-accion="axLimpiar" hidden>Limpiar</button>
+      <button class="btn texto compacto" data-accion="axLimpiar">Limpiar</button>
     </div>
     <div id="axCuerpo">
-      <div class="lista angosta" id="axArbol"></div>
-      <div class="col">
-        <div class="rutabar"><span id="axRuta"></span></div>
-        <div class="lista" id="axLista"></div>
-      </div>
-      <div class="lista" id="axDetalle"></div>
+      <div class="arbol" id="axArbol"></div>
+      <div class="lista" id="axLista"></div>
+      <div class="ficha" id="axDetalle"></div>
     </div>
-    <div class="pie acciones">
-      <button class="btn secundario compacto" id="axNueva" data-accion="axNueva">Nueva carpeta</button>
+  </div>
+
+  <!-- ------------------------------------------------------------ VER CSV -->
+  <div class="capa" id="vcCapa">
+    <div class="cab">
+      <h3 id="vcTitulo"></h3>
       <div class="crece"></div>
-      <button class="btn secundario compacto" id="axDuplicar" data-accion="axDuplicar">Duplicar</button>
-      <button class="btn secundario compacto" id="axCopiar" data-accion="axCopiar">Copiar</button>
-      <button class="btn secundario compacto" id="axMover" data-accion="axMover">Mover</button>
-      <button class="btn secundario compacto" id="axPegar" data-accion="axPegar">Pegar</button>
-      <button class="btn peligro sostener compacto" id="axBorrar" data-accion="axBorrar">
-        Mantener para borrar</button>
+      <button class="btn secundario icono" data-accion="vcCerrar" aria-label="Cerrar">
+        <span class="equis"></span></button>
     </div>
+    <pre id="vcTexto"></pre>
   </div>
 
   <!-- ---------------------------------------------------------- TECLADO -->

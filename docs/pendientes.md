@@ -138,7 +138,52 @@ De contexto §18.3, todavía sin definir:
 | Distancia entre centros de la correa: 58,6 mm en CAD | §18.2 · si no alcanza, pedir la de 280 mm |
 | Temperatura de la carcasa de la fuente tras una hora | §18.2 · si pasa de 60 °C, revisar ventilación |
 
-## P-05 · Sesgo del lado empinado con poca resolución 🟠
+## P-05 · La extracción del perfil se cae con ángulos altos 🔴
+
+> **Subido a rojo el 16-dic-2026.** Era «un sesgo con poca resolución». Con
+> ruido independiente por cuadro resultó ser algo peor: **falla del todo en
+> cinco de cada ocho sorteos de ruido**, y con la cámara HQ, que es la buena.
+
+**Qué pasa.** Con θ ≥ 70°, el mismo caso o mide bien a menos de 0,55°, o da
+**entre 134° y 147° sea cual sea el ángulo real**. Es bimodal, no es
+sensibilidad al ruido.
+
+| θ real | Sorteos malos | Qué devuelve cuando falla |
+|---|---|---|
+| 75° | 5 de 8 | ~134° |
+| 90° | 5 de 8 | ~138° |
+| 110° | 5 de 8 | ~145° |
+| 115° | 5 de 8 | ~147° |
+
+**Dónde NO está.** La línea base sale idéntica en el caso bueno y en el malo
+(1185,00 px las dos veces), y el alto de la gota también. No es la detección
+de base ni el ajuste del círculo en sí.
+
+**Dónde sí está.** En la extracción del perfil. El caso bueno saca **759
+puntos** con RMS de 0,11 px; el malo saca **1314** con RMS de **22,45 px**.
+Son unos 550 puntos que no pertenecen al flanco de la gota, y el círculo se
+ajusta a ellos. Hay que mirar qué región admite de más —el tramo basal
+horizontal, la aguja, o el borde del sustrato— y por qué una diferencia de
+ruido de unos pocos niveles de gris la mete o la deja fuera.
+
+**Por qué no se había visto.** La semilla del ruido era **fija**: `12345` en
+el JavaScript y `opt.semilla` en el Python. Todos los cuadros de todos los
+ensayos llevaban exactamente el mismo ruido, así que un caso que caía en la
+rama buena caía siempre en la rama buena. El barrido salía limpio y el
+promedio de N cuadros no bajaba nada, porque no había nada que promediar.
+
+**Está anotado en las pruebas**, no escondido: los casos de θ ≥ 70 en
+`test_mide_dentro_de_la_meta` van marcados como fallo conocido, y
+`test_el_perfil_se_cae_con_ciertos_ruidos` falla a propósito con el
+diagnóstico escrito. El día que se arregle, pasarán solas.
+
+**Qué bloquea.** Medir sobre PTFE, que es toda la estrategia de desarrollo
+mientras no se mida la escala (P-01): PTFE da 90–110°, que es justo el rango
+roto. Es lo primero que hay que arreglar en código.
+
+---
+
+## P-05b · Sesgo del lado empinado con poca resolución 🟠
 
 **Qué pasa.** Después de D-017 queda un sesgo de hasta −1,4° en el lado
 **empinado** de una gota asimétrica medida con el microscopio USB. Con la

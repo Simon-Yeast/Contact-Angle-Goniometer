@@ -33,15 +33,30 @@
 
 const FS_CLAVE = 'gonio_fs';
 
-/* Un volumen es un punto de montaje. En el Pi, `interno` es la microSD y
- * `usb` aparece cuando udisks2 monta algo bajo /media. */
+/* Un volumen es un punto de montaje. En el Pi, `interno` es la microSD y los
+ * `usb*` aparecen cuando udisks2 monta algo bajo /media. Hay dos puertos USB
+ * expuestos, así que puede haber dos a la vez.
+ *
+ * `raiz` son los archivos sueltos del volumen y `carpetas` las que cree el
+ * usuario. No hay NINGUNA carpeta por defecto, y es deliberado: una carpeta
+ * llamada «Vidrio» o «PTFE» es una etiqueta disfrazada, obliga a elegir una
+ * sola cuando un ensayo tiene superficie Y líquido, y parte la lista en
+ * cajones que luego hay que recorrer a mano. Para eso están las etiquetas.
+ * Las carpetas quedan para lo que sí es jerárquico: el grupo, la materia, el
+ * semestre. Quien no quiera ninguna, guarda todo en la raíz. */
 function fsVacio() {
   return {
     vol: {
-      interno: { nombre: 'Almacenamiento principal', tipo: 'interno',
-                 carpetas: { 'Sin clasificar': [] } }
+      interno: { nombre: 'Memoria interna', tipo: 'interno',
+                 raiz: [], carpetas: {} }
     }
   };
+}
+
+/* La lista de una ubicación: la raíz del volumen o una de sus carpetas. */
+function lista(v, carpeta) {
+  if (!carpeta) return (v.raiz = v.raiz || []);
+  return (v.carpetas[carpeta] = v.carpetas[carpeta] || []);
 }
 
 function fsLeer() {
@@ -49,7 +64,19 @@ function fsLeer() {
     const t = localStorage.getItem(FS_CLAVE);
     if (t) {
       const d = JSON.parse(t);
-      if (d && d.vol) return d;
+      if (d && d.vol) {
+        for (const v of Object.values(d.vol)) {
+          v.raiz = v.raiz || [];
+          v.carpetas = v.carpetas || {};
+          /* Formato viejo: traía «Sin clasificar» como carpeta obligatoria.
+           * Su contenido pasa a la raíz, que es donde debía estar. */
+          if (v.carpetas['Sin clasificar']) {
+            v.raiz = v.raiz.concat(v.carpetas['Sin clasificar']);
+            delete v.carpetas['Sin clasificar'];
+          }
+        }
+        return d;
+      }
       /* Formato viejo: un solo mapa de carpetas y sin volúmenes. */
       if (d && d.carpetas) {
         const n = fsVacio();
@@ -172,7 +199,29 @@ function tecladoEscribir(k) {
 }
 
 /* ------------------------------------------------------- guardar un ensayo */
+/* UNA sola pantalla. Antes eran dos, y la primera pedía la carpeta mostrando
+ * una lista de carpetas que se llamaban «PTFE», «Vidrio» y «Sin clasificar»:
+ * es decir, pedía dos veces lo mismo, porque en la segunda pantalla ya se
+ * pedía la superficie como etiqueta. Quien guardaba tenía que decidir dos
+ * veces y las dos respuestas podían contradecirse. */
 let gdVol = 'interno', gdCarpeta = null, gdNombre = '', gdEtiq = null;
+
+/* Las superficies y los líquidos que ya se han usado, para ofrecerlos sin
+ * teclear. La lista crece sola: lo que alguien escriba una vez queda para
+ * todos los demás. Estas dos semillas son las del protocolo de desarrollo. */
+const SUGERIDAS = { superficie: ['Vidrio limpio', 'PTFE'], liquido: ['Agua destilada'] };
+
+function vistosEn(fs, eje) {
+  const s = new Set(SUGERIDAS[eje] || []);
+  for (const v of Object.values(fs.vol))
+    for (const l of todasLasListas(v))
+      for (const r of l) if (r.etiquetas && r.etiquetas[eje]) s.add(r.etiquetas[eje]);
+  return [...s].sort((a, b) => a.localeCompare(b, 'es'));
+}
+
+function todasLasListas(v) {
+  return [v.raiz || []].concat(Object.values(v.carpetas || {}));
+}
 
 function nombrePorDefecto(ens) {
   const d = new Date(), p = n => String(n).padStart(2, '0');
@@ -183,88 +232,82 @@ function nombrePorDefecto(ens) {
 function guardarAbrir() {
   const fs = fsLeer();
   if (!fs.vol[gdVol]) gdVol = 'interno';
-  const cs = Object.keys(fs.vol[gdVol].carpetas);
-  gdCarpeta = cs.includes(gdCarpeta) ? gdCarpeta : cs[0] || 'Sin clasificar';
+  if (gdCarpeta && !fs.vol[gdVol].carpetas[gdCarpeta]) gdCarpeta = null;
   gdNombre = nombrePorDefecto(app.ensayo);
-  /* El ensayo C no toca ninguna superficie: la gota cuelga libre. Dejar ahí
-   * «Vidrio limpio» por inercia sería una etiqueta falsa. */
+  /* El ensayo C no toca ninguna superficie: la gota cuelga libre. */
   gdEtiq = { liquido: 'Agua destilada',
              superficie: app.ensayo.clave === 'C' ? '' : 'Vidrio limpio',
              otras: [] };
-  guardarPaso(1);
+  guardarPintar();
   $('gdCapa').classList.add('on');
 }
 
-/* El árbol de volúmenes y carpetas. Se usa igual al guardar y al explorar, y
- * por eso recibe qué está elegido y qué acción emite cada fila. */
-function arbolHtml(fs, volSel, carSel, accion, conTodos) {
-  let h = '';
-  if (conTodos)
-    h += `<button class="item fila-sel${volSel === '*' ? ' sel' : ''}" data-accion="${accion}"` +
-      ` data-v="*" data-c=""><div class="tx"><b>Todos los ensayos</b>` +
-      `<span>${contarTodo(fs)}</span></div></button>`;
-  for (const [vid, v] of Object.entries(fs.vol)) {
-    /* Expulsar tiene que estar DENTRO de la interfaz, no solo en el banco:
-     * en el Pi, tirar de la memoria sin desmontarla pierde lo último escrito,
-     * porque el núcleo guarda la escritura en caché. El botón hace sync y
-     * umount antes de decir que ya se puede sacar. */
-    h += `<div class="volumen${v.tipo === 'usb' ? ' usb' : ''}"><span class="nom">${v.nombre}</span>` +
-      (v.tipo === 'usb'
-        ? '<span class="eti">USB</span><div class="crece"></div>' +
-          '<button class="btn texto expulsar" data-accion="usbQuitar">Expulsar</button>'
-        : '') + '</div>';
-    for (const c of Object.keys(v.carpetas)) {
-      const sel = volSel === vid && carSel === c;
-      h += `<button class="item fila-sel sangria${sel ? ' sel' : ''}" data-accion="${accion}"` +
-        ` data-v="${vid}" data-c="${c}"><div class="tx"><b>${c}</b>` +
-        `<span>${v.carpetas[c].length}</span></div></button>`;
-    }
-  }
-  return h;
-}
-function contarTodo(fs) {
-  let n = 0;
-  for (const v of Object.values(fs.vol)) for (const l of Object.values(v.carpetas)) n += l.length;
-  return n;
+function opciones(valores, actual, accion) {
+  return valores.map(v =>
+    `<button class="chip${v === actual ? ' on' : ''}" data-accion="${accion}"` +
+    ` data-v="${v}">${v}</button>`).join('');
 }
 
-function guardarPaso(n) {
-  const fs = fsLeer();
-  $('gdPaso').textContent = 'Paso ' + n + ' de 2 · ' + (n === 1 ? 'dónde se guarda' : 'nombre y etiquetas');
-  $('gdUno').classList.toggle('on', n === 1);
-  $('gdDos').classList.toggle('on', n === 2);
-  if (n === 1) {
-    $('gdCarpetas').innerHTML = arbolHtml(fs, gdVol, gdCarpeta, 'gdElegir', false);
-  } else {
-    $('gdDestino').textContent = fs.vol[gdVol].nombre + ' · ' + gdCarpeta;
-    $('gdNombre').textContent = gdNombre;
-    $('gdLiquido').textContent = gdEtiq.liquido || 'sin indicar';
-    $('gdSuperficie').textContent = gdEtiq.superficie || 'no aplica';
+function guardarPintar() {
+  const fs = fsLeer(), v = fs.vol[gdVol];
+  const sitios = [['interno', null, fs.vol.interno.nombre]];
+  for (const [vid, vv] of Object.entries(fs.vol)) {
+    if (vid !== 'interno') sitios.push([vid, null, vv.nombre]);
+    for (const c of Object.keys(vv.carpetas))
+      sitios.push([vid, c, (vv.tipo === 'usb' ? vv.nombre + ' · ' : '') + c]);
   }
+  $('gdSitios').innerHTML = sitios.map(([vid, c, et]) =>
+    `<button class="chip${vid === gdVol && c === gdCarpeta ? ' on' : ''}"` +
+    ` data-accion="gdSitio" data-v="${vid}" data-c="${c || ''}">${et}</button>`).join('') +
+    '<button class="chip mas" data-accion="gdNueva">+ carpeta</button>';
+  $('gdNombre').textContent = gdNombre;
+  $('gdSup').innerHTML = opciones(vistosEn(fs, 'superficie'), gdEtiq.superficie, 'gdSup') +
+    '<button class="chip mas" data-accion="gdSupNueva">+ otra</button>';
+  $('gdLiq').innerHTML = opciones(vistosEn(fs, 'liquido'), gdEtiq.liquido, 'gdLiq') +
+    '<button class="chip mas" data-accion="gdLiqNueva">+ otro</button>';
+  $('gdDonde').textContent = v.nombre + (gdCarpeta ? ' · ' + gdCarpeta : '');
 }
 
 function guardarConfirmar() {
   const fs = fsLeer(), ens = app.ensayo;
+  const o = OPTICAS[app.optica];
   const meta = { fecha: new Date().toISOString().slice(0, 16).replace('T', ' '),
-                 camara: OPTICAS[app.optica].nombre, umPx: OPTICAS[app.optica].umPx };
+                 camara: o.nombre, umPx: o.umPx, an: o.w, al: o.h };
   const res = ens.resumen(app.muestras) || [];
   const reg = {
     nombre: gdNombre, ensayo: ens.clave, fecha: meta.fecha,
     cuadros: app.muestras.length, camara: meta.camara,
+    umPx: o.umPx, an: o.w, al: o.h,
     etiquetas: JSON.parse(JSON.stringify(gdEtiq)),
     resumen: res.slice(0, 3).map(([r, v]) => [r, v]),
+    serie: serieDe(ens.clave, app.muestras),
     csv: hacerCsv(ens, app.muestras, meta, gdEtiq)
   };
-  const dest = fs.vol[gdVol].carpetas;
-  if (!dest[gdCarpeta]) dest[gdCarpeta] = [];
-  dest[gdCarpeta] = dest[gdCarpeta].filter(x => x.nombre !== gdNombre);
-  dest[gdCarpeta].unshift(reg);
+  const L = lista(fs.vol[gdVol], gdCarpeta);
+  const i = L.findIndex(x => x.nombre === gdNombre);
+  if (i >= 0) L.splice(i, 1);
+  L.unshift(reg);
   const ok = fsGuardar(fs);
   $('gdCapa').classList.remove('on');
   avisarFin(ok
-    ? `Guardado en ${fs.vol[gdVol].nombre} · ${gdCarpeta} · ${gdNombre}.csv · ` +
-      `${(reg.csv.length / 1024).toFixed(1)} kB`
+    ? `Guardado en ${fs.vol[gdVol].nombre}${gdCarpeta ? ' · ' + gdCarpeta : ''} · ` +
+      `${gdNombre}.csv · ${(reg.csv.length / 1024).toFixed(1)} kB`
     : 'No se pudo guardar: no queda espacio.', ok);
+}
+
+/* Una serie reducida para la miniatura del explorador. Guardar los cientos
+ * de cuadros enteros multiplicaría por veinte el tamaño del registro y la
+ * miniatura no los distingue: con cien puntos la forma es la misma. */
+function serieDe(clave, ms) {
+  const y = clave === 'C' ? m => m.gamma * 1000
+          : clave === 'B' ? m => m.thetaIzq
+          : m => m.theta;
+  const v = ms.map(m => { try { return m.valido ? y(m) : null; } catch (e) { return null; } })
+              .filter(x => x != null && isFinite(x));
+  if (v.length < 2) return [];
+  const paso = Math.max(1, Math.floor(v.length / 100)), o = [];
+  for (let i = 0; i < v.length; i += paso) o.push(+v[i].toFixed(3));
+  return o;
 }
 
 function avisarFin(t, ok) {
@@ -273,106 +316,179 @@ function avisarFin(t, ok) {
 
 /* ------------------------------------------------- explorador de guardados */
 let axVol = 'interno', axCar = null, axSel = null;
-let axBusca = '', axFiltros = [], axPortapapeles = null;
+let axBusca = '', axFiltros = [], axPortapapeles = null, axOrden = 'fecha';
 
 function archivosAbrir() {
   const fs = fsLeer();
   if (!fs.vol[axVol] || axVol === '*') { axVol = 'interno'; axCar = null; }
-  if (!axCar || !fs.vol[axVol].carpetas[axCar]) axCar = Object.keys(fs.vol[axVol].carpetas)[0];
   axSel = null;
   archivosPintar();
   $('axCapa').classList.add('on');
 }
 
-/* Los registros visibles: la carpeta elegida —o todas— pasada por la
- * búsqueda y por los filtros de etiqueta, que se acumulan con Y. */
 function axVisibles(fs) {
   let L = [];
   if (axVol === '*') {
-    for (const [vid, v] of Object.entries(fs.vol))
+    for (const [vid, v] of Object.entries(fs.vol)) {
+      for (const r of (v.raiz || [])) L.push({ r, vol: vid, car: null });
       for (const [c, l] of Object.entries(v.carpetas))
-        L = L.concat(l.map(r => ({ r, vol: vid, car: c })));
+        for (const r of l) L.push({ r, vol: vid, car: c });
+    }
   } else {
-    L = (fs.vol[axVol].carpetas[axCar] || []).map(r => ({ r, vol: axVol, car: axCar }));
+    L = lista(fs.vol[axVol], axCar).map(r => ({ r, vol: axVol, car: axCar }));
   }
   const q = axBusca.trim().toLowerCase();
-  if (q) L = L.filter(({ r }) =>
-    r.nombre.toLowerCase().includes(q) ||
-    etiquetasDe(r).some(e => e.toLowerCase().includes(q)));
+  if (q) L = L.filter(({ r }) => r.nombre.toLowerCase().includes(q));
   for (const f of axFiltros) L = L.filter(({ r }) => etiquetasDe(r).includes(f));
+  if (axOrden === 'nombre') L.sort((a, b) => a.r.nombre.localeCompare(b.r.nombre, 'es'));
+  else L.sort((a, b) => (b.r.fecha || '').localeCompare(a.r.fecha || ''));
   return L;
 }
 
-/* Las etiquetas que existen ahora mismo, para ofrecerlas como filtro. No hay
- * una lista fija: las que el usuario inventa aparecen solas. */
 function axEtiquetasVivas(fs) {
   const s = new Set();
   for (const v of Object.values(fs.vol))
-    for (const l of Object.values(v.carpetas))
+    for (const l of todasLasListas(v))
       for (const r of l) for (const e of etiquetasDe(r)) s.add(e);
   return [...s].sort((a, b) => a.localeCompare(b, 'es'));
 }
 
+const IC = {
+  carpeta: '<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v6.5A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5z"/>',
+  disco: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 9h6"/>',
+  usb: '<path d="M12 20V7"/><path d="M8.5 10.5 12 7l3.5 3.5"/><rect x="9" y="19" width="6" height="2" rx="1"/>',
+  buscar: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4 20.5 20.5"/>',
+  filtro: '<path d="M3.5 7h17"/><path d="M6.5 12h11"/><path d="M10 17h4"/>',
+  copiar: '<rect x="9" y="9" width="11.5" height="11.5" rx="2"/><path d="M15 5.5H5.5A1.5 1.5 0 0 0 4 7v9"/>',
+  mover: '<path d="M4 12h12"/><path d="M12 7.5 16.5 12 12 16.5"/><path d="M20 5v14"/>',
+  pegar: '<rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9.5 5V3.6h5V5"/><path d="M9.5 12h5"/><path d="M9.5 16h5"/>',
+  duplicar: '<rect x="4" y="4" width="11" height="14" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V9"/>',
+  borrar: '<path d="M4.5 6.5h15"/><path d="M9.5 6.5V4.6h5v1.9"/><path d="M6.5 6.5 7.5 20h9l1-13.5"/>',
+  nueva: '<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v6.5A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/>'
+};
+const svg = k => `<svg class="glifo" viewBox="0 0 24 24">${IC[k]}</svg>`;
+
 function archivosPintar() {
   const fs = fsLeer();
-  $('axArbol').innerHTML = arbolHtml(fs, axVol, axCar, 'axIr', true);
 
-  $('axBuscaTexto').textContent = axBusca || 'Buscar por nombre o etiqueta';
+  /* El árbol, como el de un explorador de siempre: el volumen es una fila
+   * pulsable —su raíz— y sus carpetas cuelgan sangradas debajo. */
+  let t = `<button class="nodo${axVol === '*' ? ' sel' : ''}" data-accion="axIr" data-v="*" data-c="">` +
+    svg('buscar') + `<span>Todos</span></button>`;
+  for (const [vid, v] of Object.entries(fs.vol)) {
+    const raiz = axVol === vid && !axCar;
+    t += `<button class="nodo vol${raiz ? ' sel' : ''}" data-accion="axIr" data-v="${vid}" data-c="">` +
+      svg(v.tipo === 'usb' ? 'usb' : 'disco') + `<span>${v.nombre}</span>` +
+      (v.tipo === 'usb' ? `<i class="expulsar" data-accion="usbQuitar" data-v="${vid}">⏏</i>` : '') +
+      `</button>`;
+    for (const c of Object.keys(v.carpetas).sort((a, b) => a.localeCompare(b, 'es')))
+      t += `<button class="nodo hijo${axVol === vid && axCar === c ? ' sel' : ''}"` +
+        ` data-accion="axIr" data-v="${vid}" data-c="${c}">` +
+        svg('carpeta') + `<span>${c}</span></button>`;
+  }
+  $('axArbol').innerHTML = t;
+
+  $('axBuscaTexto').textContent = axBusca || 'Buscar por nombre';
   $('axBuscaTexto').classList.toggle('vacio', !axBusca);
-  $('axLimpiar').hidden = !axBusca && !axFiltros.length;
-  $('axChips').innerHTML = axEtiquetasVivas(fs).map(e =>
-    `<button class="chip${axFiltros.includes(e) ? ' on' : ''}" data-accion="axChip"` +
-    ` data-e="${e}">${e}</button>`).join('') || '<span class="pista">Sin etiquetas todavía</span>';
+  const nf = axFiltros.length;
+  $('axFiltro').classList.toggle('on', nf > 0 || $('axPanelFiltro').classList.contains('on'));
+  $('axFiltroN').textContent = nf ? nf : '';
+  $('axChips').innerHTML =
+    '<span class="pista">Ordenar</span>' +
+    ['fecha', 'nombre'].map(o =>
+      `<button class="chip${axOrden === o ? ' on' : ''}" data-accion="axOrden" data-o="${o}">` +
+      `por ${o}</button>`).join('') +
+    '<span class="pista">Etiquetas</span>' +
+    (axEtiquetasVivas(fs).map(e =>
+      `<button class="chip${axFiltros.includes(e) ? ' on' : ''}" data-accion="axChip"` +
+      ` data-e="${e}">${e}</button>`).join('') || '<span class="pista">ninguna todavía</span>');
 
   const L = axVisibles(fs);
   if (axSel != null && axSel >= L.length) axSel = null;
-  $('axRuta').textContent = axVol === '*' ? 'Todos los ensayos'
-    : (fs.vol[axVol].tipo === 'usb' ? fs.vol[axVol].nombre + ' · ' : '') + axCar;
-  $('axPegar').disabled = !axPortapapeles || axVol === '*';
-  $('axNueva').disabled = axVol === '*';
+  $('axRuta').textContent = L.length + (L.length === 1 ? ' ensayo' : ' ensayos');
 
   $('axLista').innerHTML = L.length
     ? L.map((x, i) =>
-      `<button class="item fila-sel${i === axSel ? ' sel' : ''}" data-accion="axSel" data-i="${i}">` +
-      `<div class="tx"><b>${x.r.nombre}</b><span>Ensayo ${x.r.ensayo} · ${x.r.fecha} · ` +
-      `${x.r.cuadros} cuadros${axVol === '*' ? ' · ' + x.car : ''}</span></div></button>`).join('')
+      `<button class="item fila-sel${i === axSel ? ' sel' : ''}${x.r.ajeno ? ' ajeno' : ''}"` +
+      ` data-accion="axSel" data-i="${i}">` +
+      `<div class="tx"><b>${x.r.nombre}</b><span>${x.r.ajeno
+        ? 'ajeno · ' + x.r.peso
+        : x.r.ensayo + ' · ' + (x.r.fecha || '').slice(5) + ' · ' + x.r.cuadros + ' cd'}` +
+      `${axVol === '*' && x.car ? ' · ' + x.car : ''}</span></div></button>`).join('')
     : `<div class="vacio-lista">${axBusca || axFiltros.length
-        ? 'Ningún ensayo coincide con la búsqueda.'
-        : 'Esta carpeta no tiene ensayos todavía.'}</div>`;
+        ? 'Ningún ensayo coincide.' : 'Aquí no hay nada todavía.'}</div>`;
 
-  const x = L[axSel];
-  const r = x && x.r;
-  $('axDetalle').innerHTML = r
-    ? r.resumen.map(([et, v]) => `<div><b>${v}</b><span>${et}</span></div>`).join('') +
-      '<div class="etiquetas">' +
-      EJES.map(([k, rot]) =>
-        `<button class="chip eje" data-accion="axEje" data-k="${k}">` +
-        `<i>${rot}</i> ${(r.etiquetas && r.etiquetas[k]) || '—'}</button>`).join('') +
-      ((r.etiquetas && r.etiquetas.otras) || []).map(e =>
-        `<button class="chip quita" data-accion="axQuita" data-e="${e}">${e} ×</button>`).join('') +
-      '<button class="chip mas" data-accion="axMas">+ etiqueta</button>' +
-      '</div>' +
-      `<pre>${r.csv.split('\n').slice(0, 10).join('\n')}\n…</pre>`
-    : '<p class="pista">Elige un ensayo para ver su resumen, sus etiquetas y las primeras filas del CSV.</p>';
-
+  axPanel(L[axSel]);
+  const hay = axSel != null;
   for (const id of ['axDuplicar', 'axCopiar', 'axMover', 'axBorrar'])
-    $(id).disabled = axSel == null;
+    $(id).disabled = !hay;
+  $('axPegar').disabled = !axPortapapeles || axVol === '*';
+  $('axNueva').disabled = axVol === '*';
+  $('axCapa').classList.toggle('con-sel', hay);
 }
 
-/* Localiza el registro elegido dentro del sistema de archivos, que no es lo
- * mismo que su posición en la lista: con «Todos» la lista mezcla carpetas. */
+/* El panel derecho: una pista pequeña cuando no hay nada elegido, y la ficha
+ * entera cuando sí. Lo que se muestra no es solo el resumen: también la
+ * cámara y su escala, porque quien se lleve el CSV a su propio programa
+ * necesita saber a cuántos micrómetros equivale un píxel. */
+function axPanel(x) {
+  const d = $('axDetalle');
+  if (!x) {
+    d.innerHTML = '<p class="pista centrada">Elige un ensayo para ver su ficha.</p>';
+    return;
+  }
+  const r = x.r;
+  if (r.ajeno) {
+    d.innerHTML = `<h4>${r.nombre}</h4>` +
+      `<p class="pista">${r.peso} · ${r.fecha || ''}</p>` +
+      '<p class="pista">Este archivo no lo escribió el equipo, así que no se puede ' +
+      'abrir aquí. Sí se puede copiar, mover o borrar.</p>';
+    return;
+  }
+  d.innerHTML =
+    `<h4>${r.nombre}</h4>` +
+    `<p class="pista">Ensayo ${r.ensayo} · ${r.fecha} · ${r.cuadros} cuadros</p>` +
+    (r.serie && r.serie.length ? mini(r.serie, r.ensayo) : '') +
+    r.resumen.map(([e, v]) => `<div class="dato"><b>${v}</b><span>${griego(e)}</span></div>`).join('') +
+    '<div class="etiquetas">' +
+    EJES.map(([k, rot]) =>
+      `<button class="chip eje" data-accion="axEje" data-k="${k}">` +
+      `<i>${rot}</i> ${(r.etiquetas && r.etiquetas[k]) || '—'}</button>`).join('') +
+    ((r.etiquetas && r.etiquetas.otras) || []).map(e =>
+      `<button class="chip quita" data-accion="axQuita" data-e="${e}">${e} ×</button>`).join('') +
+    '<button class="chip mas" data-accion="axMas">+ etiqueta</button>' +
+    '</div>' +
+    `<div class="tecnico">${r.camara || '—'} · ${r.an || '?'}×${r.al || '?'} px · ` +
+    `${r.umPx ? dec(r.umPx, 2) : '?'} µm/px · ${(r.csv.length / 1024).toFixed(1)} kB</div>` +
+    '<button class="btn secundario compacto" data-accion="axAbrir">Ver el CSV</button>';
+}
+
+/* La miniatura. Sin ejes ni números: a este tamaño no se leen, y lo que
+ * aporta es la FORMA — si el ensayo A tiene su meseta, bajada y meseta, o si
+ * el ángulo venía derivando desde el principio. */
+function mini(v, clave) {
+  const W = 230, H = 54, p = 3;
+  const mn = Math.min(...v), mx = Math.max(...v), d = (mx - mn) || 1;
+  const px = i => p + i * (W - 2 * p) / (v.length - 1);
+  const py = y => H - p - (y - mn) * (H - 2 * p) / d;
+  const col = clave === 'C' ? 'var(--acento-hondo)' : 'var(--info)';
+  return `<svg class="mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">` +
+    `<polyline fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" ` +
+    `points="${v.map((y, i) => px(i).toFixed(1) + ',' + py(y).toFixed(1)).join(' ')}"/></svg>`;
+}
+
 function axUbicado(fs) {
   const x = axVisibles(fs)[axSel];
   if (!x) return null;
-  const l = fs.vol[x.vol].carpetas[x.car];
+  const l = lista(fs.vol[x.vol], x.car);
   return { x, lista: l, i: l.findIndex(r => r.nombre === x.r.nombre) };
 }
 
-function nombreLibre(lista, base) {
-  if (!lista.some(r => r.nombre === base)) return base;
+function nombreLibre(L, base) {
+  if (!L.some(r => r.nombre === base)) return base;
   for (let k = 2; ; k++) {
     const n = base + ' (' + k + ')';
-    if (!lista.some(r => r.nombre === n)) return n;
+    if (!L.some(r => r.nombre === n)) return n;
   }
 }
 
@@ -389,22 +505,22 @@ function axGuardarY(fn) {
 Object.assign(ACCIONES, {
   finGuardar: guardarAbrir,
   gdCerrar: () => $('gdCapa').classList.remove('on'),
-  gdElegir: b => { gdVol = b.dataset.v; gdCarpeta = b.dataset.c; guardarPaso(1); },
+  gdSitio: b => { gdVol = b.dataset.v; gdCarpeta = b.dataset.c || null; guardarPintar(); },
   gdNueva: () => tecladoAbrir('Nombre de la carpeta', '', 28, v => {
     const fs = fsLeer();
     if (!fs.vol[gdVol].carpetas[v]) fs.vol[gdVol].carpetas[v] = [];
-    fsGuardar(fs); gdCarpeta = v; guardarPaso(1);
+    fsGuardar(fs); gdCarpeta = v; guardarPintar();
   }),
-  gdSiguiente: () => guardarPaso(2),
-  gdAtras: () => guardarPaso(1),
   gdNombre: () => tecladoAbrir('Nombre del ensayo', gdNombre, 42, v => {
-    gdNombre = v; guardarPaso(2);
+    gdNombre = v; guardarPintar();
   }),
-  gdLiquido: () => tecladoAbrir('Líquido medido', gdEtiq.liquido, 28, v => {
-    gdEtiq.liquido = v; guardarPaso(2);
+  gdSup: b => { gdEtiq.superficie = b.dataset.v; guardarPintar(); },
+  gdLiq: b => { gdEtiq.liquido = b.dataset.v; guardarPintar(); },
+  gdSupNueva: () => tecladoAbrir('Superficie', '', 28, v => {
+    gdEtiq.superficie = v; guardarPintar();
   }),
-  gdSuperficie: () => tecladoAbrir('Superficie', gdEtiq.superficie, 28, v => {
-    gdEtiq.superficie = v; guardarPaso(2);
+  gdLiqNueva: () => tecladoAbrir('Líquido', '', 28, v => {
+    gdEtiq.liquido = v; guardarPintar();
   }),
   gdConfirmar: guardarConfirmar,
 
@@ -421,9 +537,21 @@ Object.assign(ACCIONES, {
   barArchivos: archivosAbrir,
   axCerrar: () => $('axCapa').classList.remove('on'),
   axIr: b => { axVol = b.dataset.v; axCar = b.dataset.c || null; axSel = null; archivosPintar(); },
-  axSel: b => { axSel = +b.dataset.i; archivosPintar(); },
-  axBuscar: () => tecladoAbrir('Buscar', axBusca, 28, v => { axBusca = v; axSel = null; archivosPintar(); }),
+  /* Volver a tocar el archivo elegido lo deselecciona y encoge la ficha. Es
+   * lo que hace cualquier explorador, y aquí hace falta más: sin ratón no
+   * existe el «clic en el vacío» para soltar la selección. */
+  axSel: b => { const i = +b.dataset.i; axSel = (axSel === i ? null : i); archivosPintar(); },
+  axBuscar: () => tecladoAbrir('Buscar por nombre', axBusca, 28, v => {
+    axBusca = v; axSel = null; archivosPintar();
+  }),
+  axFiltro: () => {
+    const p = $('axPanelFiltro');
+    p.classList.toggle('on');
+    if (!p.classList.contains('on') && !axFiltros.length) { axBusca = axBusca; }
+    archivosPintar();
+  },
   axLimpiar: () => { axBusca = ''; axFiltros = []; axSel = null; archivosPintar(); },
+  axOrden: b => { axOrden = b.dataset.o; axSel = null; archivosPintar(); },
   axChip: b => {
     const e = b.dataset.e, i = axFiltros.indexOf(e);
     if (i < 0) axFiltros.push(e); else axFiltros.splice(i, 1);
@@ -459,6 +587,15 @@ Object.assign(ACCIONES, {
     if (!etiquetasDe(r).includes(v)) r.etiquetas.otras.push(v);
   })),
 
+  axAbrir: () => {
+    const fs = fsLeer(), u = axUbicado(fs);
+    if (!u) return;
+    $('vcTitulo').textContent = u.x.r.nombre + '.csv';
+    $('vcTexto').textContent = u.x.r.csv;
+    $('vcCapa').classList.add('on');
+  },
+  vcCerrar: () => $('vcCapa').classList.remove('on'),
+
   axDuplicar: () => axGuardarY((fs, u) => {
     const c = JSON.parse(JSON.stringify(u.lista[u.i]));
     c.nombre = nombreLibre(u.lista, c.nombre + ' copia');
@@ -479,46 +616,50 @@ Object.assign(ACCIONES, {
   },
   axPegar: () => {
     if (!axPortapapeles || axVol === '*') return;
-    const fs = fsLeer();
-    const o = axPortapapeles.origen;
-    if (axPortapapeles.modo === 'mover' && o) {
-      const l = fs.vol[o.vol] && fs.vol[o.vol].carpetas[o.car];
-      if (l) {
-        const i = l.findIndex(r => r.nombre === o.nombre);
-        if (i >= 0) l.splice(i, 1);
-      }
+    const fs = fsLeer(), o = axPortapapeles.origen;
+    if (axPortapapeles.modo === 'mover' && o && fs.vol[o.vol]) {
+      const l = lista(fs.vol[o.vol], o.car);
+      const i = l.findIndex(r => r.nombre === o.nombre);
+      if (i >= 0) l.splice(i, 1);
     }
-    const dest = fs.vol[axVol].carpetas[axCar] || (fs.vol[axVol].carpetas[axCar] = []);
+    const dest = lista(fs.vol[axVol], axCar);
     const c = JSON.parse(JSON.stringify(axPortapapeles.reg));
     c.nombre = nombreLibre(dest, c.nombre);
     dest.unshift(c);
     fsGuardar(fs);
-    axPortapapeles = null;
-    axSel = null;
+    axPortapapeles = null; axSel = null;
     archivosPintar();
   },
   axBorrar: () => axGuardarY((fs, u) => { u.lista.splice(u.i, 1); axSel = null; }),
 
-  /* Poner y quitar la memoria. En el banco son dos botones; en el Pi no hay
-   * botón ninguno: udisks2 monta bajo /media y un vigilante de pyudev avisa
-   * de que apareció un volumen. La interfaz solo recibe «hay un volumen más»
-   * y vuelve a pintar el árbol, que es exactamente lo que pasa aquí. */
+  /* Poner y quitar memorias. Hay DOS puertos USB expuestos, así que puede
+   * haber dos a la vez. En el Pi esto no es un botón: udisks2 monta bajo
+   * /media y pyudev avisa; la interfaz solo recibe «hay un volumen más». */
   usbConectar: () => {
     const fs = fsLeer();
-    if (!fs.vol.usb) {
-      fs.vol.usb = { nombre: 'KINGSTON 32 GB', tipo: 'usb',
-                     carpetas: { 'Ensayos': [] } };
-      fsGuardar(fs);
-    }
-    if ($('axCapa').classList.contains('on')) archivosPintar();
-    else { axVol = 'usb'; axCar = 'Ensayos'; archivosAbrir(); }
-  },
-  usbQuitar: () => {
-    const fs = fsLeer();
-    delete fs.vol.usb;
+    const libres = ['usb1', 'usb2'].filter(k => !fs.vol[k]);
+    if (!libres.length) return;
+    const k = libres[0];
+    fs.vol[k] = {
+      nombre: k === 'usb1' ? 'KINGSTON 32 GB' : 'SANDISK 64 GB',
+      tipo: 'usb', raiz: k === 'usb1'
+        ? [{ nombre: 'informe_laboratorio.docx', ajeno: true, peso: '48,2 kB',
+             fecha: '2026-11-28 14:02' }]
+        : [], carpetas: {}
+    };
     fsGuardar(fs);
-    if (axVol === 'usb') { axVol = 'interno'; axCar = null; axSel = null; }
-    if (gdVol === 'usb') { gdVol = 'interno'; gdCarpeta = null; }
-    if ($('axCapa').classList.contains('on')) archivosAbrir();
+    axVol = k; axCar = null; axSel = null;
+    if ($('axCapa').classList.contains('on')) archivosPintar(); else archivosAbrir();
+  },
+  usbQuitar: b => {
+    const fs = fsLeer();
+    const k = (b && b.dataset && b.dataset.v) ||
+      ['usb1', 'usb2'].find(x => fs.vol[x]);
+    if (!k || !fs.vol[k]) return;
+    delete fs.vol[k];
+    fsGuardar(fs);
+    if (axVol === k) { axVol = 'interno'; axCar = null; axSel = null; }
+    if (gdVol === k) { gdVol = 'interno'; gdCarpeta = null; }
+    if ($('axCapa').classList.contains('on')) archivosPintar();
   }
 });

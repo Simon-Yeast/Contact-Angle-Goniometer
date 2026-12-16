@@ -29,6 +29,15 @@ from .. import fisica
 SS = 4          # factor de supermuestreo
 
 
+_CUADRO = 0
+
+
+def reiniciar_ruido() -> None:
+    """Vuelve el contador de cuadros a cero, para repetir una secuencia."""
+    global _CUADRO
+    _CUADRO = 0
+
+
 @dataclass
 class Optica:
     """Cómo ve la cámara. Los valores por defecto son los del microscopio USB
@@ -176,7 +185,14 @@ def render(esc: Escena, opt: Optica = MICROSCOPIO_USB) -> np.ndarray:
         k = int(opt.desenfoque_px * 6) | 1
         img = cv2.GaussianBlur(img, (k, k), opt.desenfoque_px)
     if opt.ruido > 0:
-        rng = np.random.default_rng(opt.semilla)
+        # La semilla avanza con cada cuadro. Con una semilla fija, todos los
+        # cuadros de un ensayo llevaban el MISMO ruido: promediar N cuadros
+        # no lo bajaba y cualquier sesgo que introdujera era repetible.
+        # Sigue siendo determinista —el contador arranca en cero y se puede
+        # reiniciar con reiniciar_ruido()— pero cada cuadro es independiente.
+        global _CUADRO
+        _CUADRO += 1
+        rng = np.random.default_rng((opt.semilla, _CUADRO))
         ruido = rng.normal(0.0, opt.ruido, img.shape).astype(np.float32)
         img = np.clip(img.astype(np.float32) + ruido, 0, 255).astype(np.uint8)
     return img

@@ -187,6 +187,9 @@ function hacer(b) {
 /* ============================================================ el estado */
 const app = {
   ensayo: null, optica: 'usb', paso: 1, t: 0,
+  /* Temperatura ambiente del BMP280. null mientras no haya sensor: es
+   * distinto de 20,0, que sería inventársela. */
+  tempC: null,
   corriendo: false, pausado: false, muestras: [], confirmados: [],
   gammaPrevio: 0, msCuadro: 0, tic: null, ayIdx: 0, ayClaves: [],
   off: null, roi: null
@@ -295,6 +298,27 @@ const insignia = (clase, texto, marca) =>
   (marca === 'ok' ? '<span class="palomita"></span>' :
    marca === 'no' ? '<span class="equis"></span>' : '') + `</span>${texto}</span>`;
 
+/* Lo que el equipo sabe de su entorno. La temperatura importa: la tensión
+ * superficial del agua cae ~0,15 mN/m por grado, así que comparar contra un
+ * valor de tabla sin saber a qué temperatura se midió es comparar mal. */
+function estadoAmbiente() {
+  return app.tempC != null ? dec(app.tempC, 1) + ' °C' : 'Temperatura: sin sensor';
+}
+
+/* Una burbuja que aparece en una esquina y se va sola. Para lo que hay que
+ * enterarse pero no interrumpe: una memoria que se enchufa o se saca. Nunca
+ * cambia de pantalla, porque hacerlo a mitad de un ensayo sería meterse en
+ * medio de una medición. */
+let burbujaT = null;
+function burbuja(texto, clase) {
+  const b = $('burbuja');
+  if (!b) return;
+  b.innerHTML = texto;
+  b.className = 'on' + (clase ? ' ' + clase : '');
+  clearTimeout(burbujaT);
+  burbujaT = setTimeout(() => { b.className = ''; }, 3200);
+}
+
 function avisar(t, clase) {
   const a = $('curAviso');
   if (!a) return;
@@ -318,8 +342,14 @@ function montarInicio() {
   }
   /* Sin insignia de estado aquí: «Listo» no informaba de nada, no había
    * ningún otro valor que pudiera tomar. */
-  barra('Goniómetro de ángulo de contacto',
-    'agua destilada · 20 °C · ' + optTexto(), '');
+  /* El líquido NO va aquí: no siempre es agua, y ponerlo fijo sería una
+   * afirmación falsa en cuanto alguien mida otra cosa. Se declara al
+   * guardar, que es donde se sabe.
+   *
+   * La temperatura la da el BMP280 del GY-91, así que es un valor vivo. Aquí
+   * se muestra el que haya leído el sensor; mientras no haya sensor, lo que
+   * dice es de dónde viene. */
+  barra('Goniómetro de ángulo de contacto', estadoAmbiente() + ' · ' + optTexto(), '');
   $('logo').classList.add('on');
   $('barArchivos').style.display = '';
   ver('vInicio');
@@ -783,7 +813,18 @@ function abrirAyuda(claves, i) {
 function pintarAyuda() {
   const e = app.ensayo, cl = app.ayClaves[app.ayIdx], il = ilustracion(cl);
   const paso = e ? e.pasos[app.ayIdx] : null;
-  $('ayTitulo').textContent = paso ? paso.titulo : 'Cómo se lee esta pantalla';
+  /* Los títulos de las páginas que no son un paso de un ensayo. Sin esto,
+   * la ayuda del menú principal se anunciaba como «cómo se lee esta
+   * pantalla», que es justo lo que ya no explica. */
+  const TITULOS = {
+    que_es: 'Qué hace este equipo',
+    que_es_angulo: 'Qué es un ángulo de contacto',
+    mide_a: 'Ensayo A · qué contesta',
+    mide_b: 'Ensayo B · qué contesta',
+    mide_c: 'Ensayo C · qué contesta'
+  };
+  $('ayTitulo').textContent =
+    paso ? paso.titulo : (TITULOS[cl] || 'Cómo se lee esta pantalla');
   $('ayDib').innerHTML = il.svg;
   $('ayTexto').innerHTML = il.lineas.map(l => `<p>${l}</p>`).join('');
   $('ayCuenta').innerHTML = app.ayClaves.length > 1
@@ -816,7 +857,13 @@ const ACCIONES = {
    * pasando, no siempre en el primero: antes todos los interrogantes
    * llevaban al mismo sitio y por eso parecía que no servían de nada. */
   barAyuda: () => {
-    if (!app.ensayo) return abrirAyuda(['general'], 0);
+    /* Desde el menú principal, la ayuda explica EL EQUIPO: qué hace, qué es
+     * un ángulo de contacto y qué contesta cada ensayo. Explicar la interfaz
+     * aquí era redundante —quien está en el menú todavía no tiene nada que
+     * tocar— y dejaba sin contestar la pregunta que de verdad se hace quien
+     * ve el aparato por primera vez. */
+    if (!app.ensayo)
+      return abrirAyuda(['que_es', 'que_es_angulo', 'mide_a', 'mide_b', 'mide_c'], 0);
     const cl = app.ensayo.pasos.map(p => p.grafico);
     if (!app.corriendo) {
       const i = app.ensayo.pasos.findIndex((p, j) => p.quien === 'operador' && !app.confirmados[j]);

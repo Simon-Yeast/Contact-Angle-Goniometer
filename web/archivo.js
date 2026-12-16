@@ -47,7 +47,7 @@ const FS_CLAVE = 'gonio_fs';
 function fsVacio() {
   return {
     vol: {
-      interno: { nombre: 'Memoria interna', tipo: 'interno',
+      interno: { nombre: 'Principal', tipo: 'interno',
                  raiz: [], carpetas: {} }
     }
   };
@@ -198,6 +198,46 @@ function tecladoEscribir(k) {
   tecladoPintar();
 }
 
+/* ------------------------------------------------ selector de una opción
+ * Una lista modal con búsqueda, en vez de una fila de fichas. Las fichas
+ * valían para tres opciones; con una base de nueve líquidos y siete
+ * superficies —y las que añada la gente— dejan de caber y hay que
+ * desplazarlas de lado, que es justo el gesto que peor funciona con el dedo.
+ *
+ * Es uno solo y lo usan el líquido, la superficie, la carpeta y el orden.
+ * Un selector que se comporta igual en los cuatro sitios se aprende una vez.
+ */
+let selOpciones = [], selAl = null, selBusca = '', selPermiteOtro = false;
+
+function selectorAbrir(titulo, opciones, actual, alElegir, permiteOtro) {
+  selOpciones = opciones; selAl = alElegir; selBusca = '';
+  selPermiteOtro = !!permiteOtro;
+  $('selTitulo').textContent = titulo;
+  selectorPintar(actual);
+  $('selCapa').classList.add('on');
+}
+
+function selectorPintar(actual) {
+  const q = selBusca.trim().toLowerCase();
+  const vis = selOpciones.filter(o =>
+    !q || o.v.toLowerCase().includes(q) || (o.sub || '').toLowerCase().includes(q));
+  $('selBuscaTexto').textContent = selBusca || 'Buscar';
+  $('selBuscaTexto').classList.toggle('vacio', !selBusca);
+  $('selLista').innerHTML = (vis.map(o =>
+    `<button class="item fila-sel${o.v === actual ? ' sel' : ''}" data-accion="selElegir"` +
+    ` data-v="${o.v}"><div class="tx"><b>${o.v}</b>` +
+    (o.sub ? `<span>${o.sub}</span>` : '') + '</div>' +
+    /* El recuento va en gris y a la derecha: dice cuántos ensayos hay ya con
+     * ese material sin competir con el nombre. */
+    (o.n ? `<em class="cuenta">${o.n}</em>` : '') + '</button>').join('') ||
+    '<div class="vacio-lista">Nada coincide. Usa «Escribir otro».</div>') +
+    (selPermiteOtro
+      ? '<button class="item fila-sel otro" data-accion="selOtro">' +
+        '<div class="tx"><b>Escribir otro…</b>' +
+        '<span>Si no está en la lista, se añade</span></div></button>'
+      : '');
+}
+
 /* ------------------------------------------------------- guardar un ensayo */
 /* UNA sola pantalla. Antes eran dos, y la primera pedía la carpeta mostrando
  * una lista de carpetas que se llamaban «PTFE», «Vidrio» y «Sin clasificar»:
@@ -209,14 +249,27 @@ let gdVol = 'interno', gdCarpeta = null, gdNombre = '', gdEtiq = null;
 /* Las superficies y los líquidos que ya se han usado, para ofrecerlos sin
  * teclear. La lista crece sola: lo que alguien escriba una vez queda para
  * todos los demás. Estas dos semillas son las del protocolo de desarrollo. */
-const SUGERIDAS = { superficie: ['Vidrio limpio', 'PTFE'], liquido: ['Agua destilada'] };
-
-function vistosEn(fs, eje) {
-  const s = new Set(SUGERIDAS[eje] || []);
+/* Las opciones de un eje: todo lo que trae la base de materiales más lo que
+ * alguien haya escrito a mano, cada una con cuántos ensayos la usan. Lo más
+ * usado primero, porque en un laboratorio se repiten dos o tres líquidos y
+ * tenerlos arriba ahorra buscar. */
+function opcionesDe(fs, eje) {
+  const cuenta = new Map();
   for (const v of Object.values(fs.vol))
     for (const l of todasLasListas(v))
-      for (const r of l) if (r.etiquetas && r.etiquetas[eje]) s.add(r.etiquetas[eje]);
-  return [...s].sort((a, b) => a.localeCompare(b, 'es'));
+      for (const r of l) {
+        const x = r.etiquetas && r.etiquetas[eje];
+        if (x) cuenta.set(x, (cuenta.get(x) || 0) + 1);
+      }
+  const vistos = new Set();
+  const o = (DB[eje] || []).map(m => {
+    vistos.add(m.n);
+    return { v: m.n, sub: m.f + (m.gamma ? ' · γ ' + dec(m.gamma, 1) + ' mN/m' : ''),
+             n: cuenta.get(m.n) || 0 };
+  });
+  for (const [v, n] of cuenta)
+    if (!vistos.has(v)) o.push({ v, sub: 'añadido a mano', n });
+  return o.sort((a, b) => (b.n - a.n) || a.v.localeCompare(b.v, 'es'));
 }
 
 function todasLasListas(v) {
@@ -242,30 +295,42 @@ function guardarAbrir() {
   $('gdCapa').classList.add('on');
 }
 
-function opciones(valores, actual, accion) {
-  return valores.map(v =>
-    `<button class="chip${v === actual ? ' on' : ''}" data-accion="${accion}"` +
-    ` data-v="${v}">${v}</button>`).join('');
+/* La ruta, tal cual, como la de cualquier explorador. Antes el destino era
+ * una fila de fichas, y una ficha dice «etiqueta»: sugeria que la carpeta
+ * era una clasificacion mas, cuando es un sitio en el disco. */
+function rutaDe(fs, vol, carpeta) {
+  const v = fs.vol[vol];
+  if (!v) return '—';
+  return v.nombre + '/' + (carpeta ? carpeta + '/' : '');
+}
+
+/* Los sitios donde se puede guardar, como rutas. */
+function sitiosDe(fs) {
+  const o = [];
+  for (const [vid, v] of Object.entries(fs.vol)) {
+    o.push({ v: v.nombre + '/', vol: vid, car: null,
+             sub: v.tipo === 'usb' ? 'memoria USB' : 'microSD del equipo' });
+    for (const c of Object.keys(v.carpetas).sort((a, b) => a.localeCompare(b, 'es')))
+      o.push({ v: v.nombre + '/' + c + '/', vol: vid, car: c,
+               sub: lista(v, c).length + ' ensayos' });
+  }
+  return o;
 }
 
 function guardarPintar() {
-  const fs = fsLeer(), v = fs.vol[gdVol];
-  const sitios = [['interno', null, fs.vol.interno.nombre]];
-  for (const [vid, vv] of Object.entries(fs.vol)) {
-    if (vid !== 'interno') sitios.push([vid, null, vv.nombre]);
-    for (const c of Object.keys(vv.carpetas))
-      sitios.push([vid, c, (vv.tipo === 'usb' ? vv.nombre + ' · ' : '') + c]);
-  }
-  $('gdSitios').innerHTML = sitios.map(([vid, c, et]) =>
-    `<button class="chip${vid === gdVol && c === gdCarpeta ? ' on' : ''}"` +
-    ` data-accion="gdSitio" data-v="${vid}" data-c="${c || ''}">${et}</button>`).join('') +
-    '<button class="chip mas" data-accion="gdNueva">+ carpeta</button>';
+  const fs = fsLeer();
+  $('gdRuta').textContent = rutaDe(fs, gdVol, gdCarpeta) + gdNombre + '.csv';
   $('gdNombre').textContent = gdNombre;
-  $('gdSup').innerHTML = opciones(vistosEn(fs, 'superficie'), gdEtiq.superficie, 'gdSup') +
-    '<button class="chip mas" data-accion="gdSupNueva">+ otra</button>';
-  $('gdLiq').innerHTML = opciones(vistosEn(fs, 'liquido'), gdEtiq.liquido, 'gdLiq') +
-    '<button class="chip mas" data-accion="gdLiqNueva">+ otro</button>';
-  $('gdDonde').textContent = v.nombre + (gdCarpeta ? ' · ' + gdCarpeta : '');
+  $('gdSupV').textContent = gdEtiq.superficie || 'sin indicar';
+  $('gdLiqV').textContent = gdEtiq.liquido || 'sin indicar';
+  const l = buscarMaterial('liquido', gdEtiq.liquido);
+  const ref = referencia(gdEtiq.liquido, gdEtiq.superficie);
+  /* Si la base conoce la combinacion, se dice ANTES de guardar: es el
+   * momento en que el dato sirve para notar que algo no cuadra. */
+  $('gdRef').innerHTML = ref
+    ? `Referencia de la base: <b>${ref[0]}–${ref[1]}°</b> para esa combinación.`
+    : (l ? `γ de referencia: <b>${dec(l.gamma, 1)} mN/m</b> a 20 °C.` : '');
+  $('gdDonde').textContent = rutaDe(fs, gdVol, gdCarpeta);
 }
 
 function guardarConfirmar() {
@@ -363,18 +428,48 @@ function axVisibles(fs) {
   const q = axBusca.trim().toLowerCase();
   if (q) L = L.filter(({ r }) => r.nombre.toLowerCase().includes(q));
   for (const f of axFiltros) L = L.filter(({ r }) => etiquetasDe(r).includes(f));
-  if (axOrden === 'nombre') L.sort((a, b) => a.r.nombre.localeCompare(b.r.nombre, 'es'));
-  else L.sort((a, b) => (b.r.fecha || '').localeCompare(a.r.fecha || ''));
+  const tam = r => (r.csv || '').length;
+  const eti = (r, k) => (r.etiquetas && r.etiquetas[k]) || 'zzz';
+  const ORD = {
+    fecha:      (a, b) => (b.r.fecha || '').localeCompare(a.r.fecha || ''),
+    nombre:     (a, b) => a.r.nombre.localeCompare(b.r.nombre, 'es'),
+    liquido:    (a, b) => eti(a.r, 'liquido').localeCompare(eti(b.r, 'liquido'), 'es'),
+    superficie: (a, b) => eti(a.r, 'superficie').localeCompare(eti(b.r, 'superficie'), 'es'),
+    ensayo:     (a, b) => (a.r.ensayo || 'z').localeCompare(b.r.ensayo || 'z'),
+    tamano:     (a, b) => tam(b.r) - tam(a.r)
+  };
+  L.sort(ORD[axOrden] || ORD.fecha);
   return L;
 }
 
+/* Las etiquetas vivas, separadas por eje. Mezclarlas en una sola fila
+ * obligaba a saberse de memoria cuál era líquido y cuál superficie; con dos
+ * grupos se lee sin pensar. Las marcadas suben arriba de su grupo, que es
+ * lo que hace cualquier filtro de tienda. */
 function axEtiquetasVivas(fs) {
-  const s = new Set();
+  const g = { liquido: new Map(), superficie: new Map(), otras: new Map() };
   for (const v of Object.values(fs.vol))
     for (const l of todasLasListas(v))
-      for (const r of l) for (const e of etiquetasDe(r)) s.add(e);
-  return [...s].sort((a, b) => a.localeCompare(b, 'es'));
+      for (const r of l) {
+        const e = r.etiquetas || {};
+        for (const k of ['liquido', 'superficie'])
+          if (e[k]) g[k].set(e[k], (g[k].get(e[k]) || 0) + 1);
+        for (const x of (e.otras || [])) g.otras.set(x, (g.otras.get(x) || 0) + 1);
+      }
+  const ord = m => [...m].sort((a, b) =>
+    (axFiltros.includes(b[0]) - axFiltros.includes(a[0])) ||
+    (b[1] - a[1]) || a[0].localeCompare(b[0], 'es'));
+  return { liquido: ord(g.liquido), superficie: ord(g.superficie), otras: ord(g.otras) };
 }
+
+const ORDENES = [
+  { v: 'fecha', sub: 'lo más reciente arriba' },
+  { v: 'nombre', sub: 'alfabético' },
+  { v: 'liquido', sub: 'agrupa por lo que se midió' },
+  { v: 'superficie', sub: 'agrupa por el sustrato' },
+  { v: 'ensayo', sub: 'A, B y C juntos' },
+  { v: 'tamano', sub: 'el archivo más grande arriba' }
+];
 
 const IC = {
   carpeta: '<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v6.5A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5z"/>',
@@ -416,15 +511,17 @@ function archivosPintar() {
   const nf = axFiltros.length;
   $('axFiltro').classList.toggle('on', nf > 0 || $('axPanelFiltro').classList.contains('on'));
   $('axFiltroN').textContent = nf ? nf : '';
+  const gr = axEtiquetasVivas(fs);
+  const grupo = (titulo, pares) => !pares.length ? '' :
+    `<div class="grupo-etq"><div class="rotulo">${titulo}</div>` +
+    pares.map(([e, n]) =>
+      `<button class="casilla${axFiltros.includes(e) ? ' on' : ''}" data-accion="axChip"` +
+      ` data-e="${e}"><i></i><span>${e}</span><em>${n}</em></button>`).join('') + '</div>';
   $('axChips').innerHTML =
-    '<span class="pista">Ordenar</span>' +
-    ['fecha', 'nombre'].map(o =>
-      `<button class="chip${axOrden === o ? ' on' : ''}" data-accion="axOrden" data-o="${o}">` +
-      `por ${o}</button>`).join('') +
-    '<span class="pista">Etiquetas</span>' +
-    (axEtiquetasVivas(fs).map(e =>
-      `<button class="chip${axFiltros.includes(e) ? ' on' : ''}" data-accion="axChip"` +
-      ` data-e="${e}">${e}</button>`).join('') || '<span class="pista">ninguna todavía</span>');
+    grupo('Líquido', gr.liquido) + grupo('Superficie', gr.superficie) +
+    grupo('Otras', gr.otras) ||
+    '<p class="pista">Todavía no hay etiquetas. Se crean al guardar un ensayo.</p>';
+  $('axOrdenV').textContent = axOrden;
 
   const L = axVisibles(fs);
   if (axSel != null && axSel >= L.length) axSel = null;
@@ -437,7 +534,12 @@ function archivosPintar() {
       `<div class="tx"><b>${x.r.nombre}</b><span>${x.r.ajeno
         ? 'ajeno · ' + x.r.peso
         : x.r.ensayo + ' · ' + (x.r.fecha || '').slice(5) + ' · ' + x.r.cuadros + ' cd'}` +
-      `${axVol === '*' && x.car ? ' · ' + x.car : ''}</span></div></button>`).join('')
+      `${axVol === '*' && x.car ? ' · ' + x.car : ''}</span></div>` +
+      /* El líquido, en la propia fila. Es lo que de verdad distingue un
+       * ensayo de otro cuando los nombres son todos la fecha. La superficie
+       * no cabe sin partir la fila, y está en la ficha. */
+      (x.r.ajeno ? '' : `<em class="etq-liq">${(x.r.etiquetas && x.r.etiquetas.liquido)
+        || 'sin clasificar'}</em>`) + '</button>').join('')
     : `<div class="vacio-lista">${axBusca || axFiltros.length
         ? 'Ningún ensayo coincide.' : 'Aquí no hay nada todavía.'}</div>`;
 
@@ -529,23 +631,45 @@ function axGuardarY(fn) {
 Object.assign(ACCIONES, {
   finGuardar: guardarAbrir,
   gdCerrar: () => $('gdCapa').classList.remove('on'),
-  gdSitio: b => { gdVol = b.dataset.v; gdCarpeta = b.dataset.c || null; guardarPintar(); },
-  gdNueva: () => tecladoAbrir('Nombre de la carpeta', '', 28, v => {
+  gdCarpetaElegir: () => {
     const fs = fsLeer();
-    if (!fs.vol[gdVol].carpetas[v]) fs.vol[gdVol].carpetas[v] = [];
-    fsGuardar(fs); gdCarpeta = v; guardarPintar();
-  }),
+    const o = sitiosDe(fs).concat([{ v: '+ Carpeta nueva…', nueva: true }]);
+    selectorAbrir('Dónde se guarda', o, rutaDe(fs, gdVol, gdCarpeta), x => {
+      if (x.nueva) {
+        tecladoAbrir('Nombre de la carpeta', '', 28, v => {
+          const f2 = fsLeer();
+          if (!f2.vol[gdVol].carpetas[v]) f2.vol[gdVol].carpetas[v] = [];
+          fsGuardar(f2); gdCarpeta = v; guardarPintar();
+        });
+        return;
+      }
+      gdVol = x.vol; gdCarpeta = x.car; guardarPintar();
+    }, false);
+  },
   gdNombre: () => tecladoAbrir('Nombre del ensayo', gdNombre, 42, v => {
     gdNombre = v; guardarPintar();
   }),
-  gdSup: b => { gdEtiq.superficie = b.dataset.v; guardarPintar(); },
-  gdLiq: b => { gdEtiq.liquido = b.dataset.v; guardarPintar(); },
-  gdSupNueva: () => tecladoAbrir('Superficie', '', 28, v => {
-    gdEtiq.superficie = v; guardarPintar();
+  gdEje: b => {
+    const eje = b.dataset.e, rot = eje === 'liquido' ? 'Líquido' : 'Superficie';
+    selectorAbrir(rot, opcionesDe(fsLeer(), eje), gdEtiq[eje], x => {
+      gdEtiq[eje] = x.v; guardarPintar();
+    }, true);
+  },
+
+  selCerrar: () => $('selCapa').classList.remove('on'),
+  selBuscar: () => tecladoAbrir('Buscar', selBusca, 28, v => {
+    selBusca = v; selectorPintar(null); $('selCapa').classList.add('on');
   }),
-  gdLiqNueva: () => tecladoAbrir('Líquido', '', 28, v => {
-    gdEtiq.liquido = v; guardarPintar();
-  }),
+  selElegir: b => {
+    const x = selOpciones.find(o => o.v === b.dataset.v);
+    $('selCapa').classList.remove('on');
+    if (x && selAl) selAl(x);
+  },
+  selOtro: () => {
+    const al = selAl;
+    $('selCapa').classList.remove('on');
+    tecladoAbrir('Escribir', '', 30, v => { if (al) al({ v }); });
+  },
   gdConfirmar: guardarConfirmar,
 
   tecla: b => tecladoEscribir(b.dataset.k),
@@ -575,7 +699,9 @@ Object.assign(ACCIONES, {
     archivosPintar();
   },
   axLimpiar: () => { axBusca = ''; axFiltros = []; axSel = null; archivosPintar(); },
-  axOrden: b => { axOrden = b.dataset.o; axSel = null; archivosPintar(); },
+  axOrdenar: () => selectorAbrir('Ordenar por', ORDENES, axOrden, x => {
+    axOrden = x.v; axSel = null; archivosPintar();
+  }, false),
   axChip: b => {
     const e = b.dataset.e, i = axFiltros.indexOf(e);
     if (i < 0) axFiltros.push(e); else axFiltros.splice(i, 1);
@@ -656,34 +782,43 @@ Object.assign(ACCIONES, {
   },
   axBorrar: () => axGuardarY((fs, u) => { u.lista.splice(u.i, 1); axSel = null; }),
 
-  /* Poner y quitar memorias. Hay DOS puertos USB expuestos, así que puede
-   * haber dos a la vez. En el Pi esto no es un botón: udisks2 monta bajo
-   * /media y pyudev avisa; la interfaz solo recibe «hay un volumen más». */
+  /* Poner y quitar la memoria.
+   *
+   * UNA sola a la vez, y no es por falta de puertos: el Pi 5 tiene cuatro y
+   * el microscopio ocupa uno. Es por corriente. El Pi se alimenta por su
+   * USB-C desde el buck, sin negociación Power Delivery, así que se declara
+   * «fuente no identificada» y **limita el total de periféricos USB a
+   * 600 mA** (contexto §7.11). El presupuesto es: microscopio ~200 mA más
+   * memoria ~200 mA = 400 mA, con margen. Dos memorias serían 600 mA justos,
+   * sin margen para el pico de arranque, y una memoria USB3 puede pedir
+   * bastante más que 200 mA mientras escribe.
+   *
+   * Y NO abre el explorador. Cambiar de pantalla porque alguien enchufó algo
+   * es meterse en medio de una medición: el aviso va en una burbuja que se
+   * va sola, y quien quiera usarla entra cuando le convenga. */
   usbConectar: () => {
     const fs = fsLeer();
-    const libres = ['usb1', 'usb2'].filter(k => !fs.vol[k]);
-    if (!libres.length) return;
-    const k = libres[0];
-    fs.vol[k] = {
-      nombre: k === 'usb1' ? 'KINGSTON 32 GB' : 'SANDISK 64 GB',
-      tipo: 'usb', raiz: k === 'usb1'
-        ? [{ nombre: 'informe_laboratorio.docx', ajeno: true, peso: '48,2 kB',
-             fecha: '2026-11-28 14:02' }]
-        : [], carpetas: {}
+    if (fs.vol.usb1) { burbuja('Ya hay una memoria puesta. Expúlsala primero.'); return; }
+    fs.vol.usb1 = {
+      nombre: 'KINGSTON 32 GB', tipo: 'usb',
+      raiz: [{ nombre: 'informe_laboratorio.docx', ajeno: true, peso: '48,2 kB',
+               fecha: '2026-11-28 14:02' }],
+      carpetas: {}
     };
     fsGuardar(fs);
-    axVol = k; axCar = null; axSel = null;
-    if ($('axCapa').classList.contains('on')) archivosPintar(); else archivosAbrir();
-  },
-  usbQuitar: b => {
-    const fs = fsLeer();
-    const k = (b && b.dataset && b.dataset.v) ||
-      ['usb1', 'usb2'].find(x => fs.vol[x]);
-    if (!k || !fs.vol[k]) return;
-    delete fs.vol[k];
-    fsGuardar(fs);
-    if (axVol === k) { axVol = 'interno'; axCar = null; axSel = null; }
-    if (gdVol === k) { gdVol = 'interno'; gdCarpeta = null; }
+    burbuja('Memoria <b>KINGSTON 32 GB</b> conectada.');
     if ($('axCapa').classList.contains('on')) archivosPintar();
+  },
+  usbQuitar: () => {
+    const fs = fsLeer();
+    if (!fs.vol.usb1) return;
+    const n = fs.vol.usb1.nombre;
+    delete fs.vol.usb1;
+    fsGuardar(fs);
+    if (axVol === 'usb1') { axVol = 'interno'; axCar = null; axSel = null; }
+    if (gdVol === 'usb1') { gdVol = 'interno'; gdCarpeta = null; }
+    burbuja('<b>' + n + '</b> desmontada. Ya se puede sacar.');
+    if ($('axCapa').classList.contains('on')) archivosPintar();
+    if ($('gdCapa').classList.contains('on')) guardarPintar();
   }
 });

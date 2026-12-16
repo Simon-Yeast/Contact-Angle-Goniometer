@@ -17,7 +17,7 @@ import re
 import tokens
 
 RAIZ = pathlib.Path(__file__).resolve().parent
-MODULOS = ("motor.js", "ensayos.js", "dibujos.js", "interfaz.js", "archivo.js")
+MODULOS = ("motor.js", "ensayos.js", "dibujos.js", "materiales.js", "interfaz.js", "archivo.js")
 
 
 def incrustar_fuentes(css: str) -> str:

@@ -170,6 +170,13 @@ entrenar solo con lo sintético.
 
 ---
 
+> **Nada de esto se ha descargado ni usado todavía.** Los conjuntos y los
+> programas se localizaron por búsqueda; no se bajó ninguna imagen ni se
+> entrenó nada. Desde el entorno donde se trabaja, **zenodo.org e
+> ieee-dataport.org están bloqueados** por la configuración de red, y GitHub
+> sí es accesible. Para traer un conjunto hay que permitir esos dominios en
+> claude.ai (Ajustes → Capacidades) o descargarlos en el PC y subirlos.
+
 *Revisión de diciembre de 2026. Las implementaciones y los conjuntos citados
 se consultaron por búsqueda web; los enlaces a GitHub no se pudieron abrir
 directamente por límite del servicio de descarga, así que los detalles de

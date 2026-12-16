@@ -533,6 +533,44 @@ function escHome() {
   return L.svg();
 }
 
+/* El equipo entero, de perfil y esquemático: no es un plano, es para situar
+ * las cuatro piezas que intervienen en una medida. */
+function escQueEs() {
+  const L = new Lienzo();
+  const yv = 0;
+  L.vidrio(0, yv, 7.5);                                  // el portaobjetos
+  const g = sesilAsimetrica(10, 42, 42);
+  L.contorno(g.contorno, { relleno: 'var(--tinta)', trazo: 'none' });
+  L.aguja(0, g.altoMm * 0.5, g.altoMm + 4.2, 0.359);
+  // LED y difusor detrás, cámara delante
+  L.vidrio(-9.6, 4.2, 1.1, { grueso: 4.2, relleno: 'var(--ok)', opacidad: 0.8 });
+  L.vidrio(-6.6, 4.2, 0.5, { grueso: 4.2, relleno: 'var(--nube)' });
+  L.vidrio(9.3, 4.2, 2.0, { grueso: 4.2, relleno: 'var(--tinta-tenue)', opacidad: 0.45 });
+  L.linea(-8.4, 1.4, 7.3, 1.4, { guion: '5 4', trazo: 'var(--ok)' });
+  L.rotulo(-9.6, 5.1, 'LED verde', { ancla: 'middle' });
+  L.rotulo(-6.6, -0.9, 'difusor', { ancla: 'middle' });
+  L.rotulo(9.3, 5.1, 'microscopio', { ancla: 'middle' });
+  L.rotulo(0, g.altoMm + 4.8, 'aguja', { ancla: 'middle' });
+  L.rotulo(0, -1.6, 'portaobjetos', { ancla: 'middle' });
+  return L.svg();
+}
+
+/* Tres gotas del mismo volumen a tres ángulos: es la forma más rápida de
+ * explicar qué significa el número sin una sola fórmula. */
+function escMojado() {
+  const L = new Lienzo();
+  const casos = [[-9.0, 25, 'moja'], [0, 90, 'frontera'], [9.0, 130, 'no moja']];
+  L.vidrio(0, 0, 13.5);
+  for (const [dx, th, et] of casos) {
+    const g = sesilAsimetrica(6, th, th), c = g.contorno.slice();
+    for (let i = 0; i < c.length / 2; i++) c[2 * i] += dx;
+    L.contorno(c, { relleno: 'var(--tinta)', trazo: 'none' });
+    L.anguloContacto(dx, th, 'izq', { radio: 26 });
+    L.rotulo(dx, -1.7, th + '° · ' + et, { ancla: 'middle' });
+  }
+  return L.svg();
+}
+
 /* Antes esta escena echaba el portaobjetos fuera con una flecha roja. Ahora
  * se queda, con un pañuelo encima, haciendo de bandeja: la gota acaba
  * desprendiéndose y tiene que caer en algo. El hueco vertical está MUY
@@ -634,9 +672,32 @@ function escVerificar() {
 
 /* ------------------------------------------------------------ el catálogo */
 const ESCENAS = {
+  que_es: { dib: escQueEs, lineas: [
+    'El equipo mide <b>cómo se comporta un líquido sobre una superficie</b>, fotografiando una gota a contraluz.',
+    'La gota se deja sobre el portaobjetos con una aguja. Detrás hay un <b>LED verde con difusor</b>, que recorta la gota en negro sobre fondo claro; delante, el <b>microscopio</b> la fotografía de perfil.',
+    'El resto es cálculo: el programa localiza el borde de la gota con precisión de fracción de píxel, le ajusta una curva y mide la <b>pendiente justo donde la gota toca el vidrio</b>. Esa pendiente es el ángulo de contacto.'] },
+
+  que_es_angulo: { dib: escMojado, lineas: [
+    'El <b>ángulo de contacto θ</b> se mide dentro del líquido, entre la superficie y la gota.',
+    'Dice cuánto moja: <b>ángulo pequeño, el líquido se extiende</b> (vidrio limpio con agua); <b>ángulo grande, se encoge en una bola</b> (teflón con agua). Noventa grados es la frontera que se suele usar entre «moja» y «no moja».',
+    'No es una propiedad del líquido solo ni de la superficie sola: <b>es de la pareja</b>. El mismo vidrio con otro líquido da otro número, y por eso caracterizar algo exige decir siempre con qué se midió.'] },
+
   general: { dib: escGeneral, lineas: [
     'Una sola regla y no tiene excepciones: <b>lo que tiene relleno y canto se toca; lo que no, es un dato</b>.',
     'Al tocar, el botón se hunde: así sabes que la pantalla recibió el toque. La acción ocurre al soltar, y si sacas el dedo antes, se cancela.'] },
+
+  mide_a: { dib: tarjetaA, lineas: [
+    '<b>Ensayo A · avance y retroceso.</b> La aguja se queda dentro de la gota, le mete líquido y luego se lo quita.',
+    'Mientras crece, el borde <b>avanza</b> sobre vidrio seco y da el ángulo mayor, θ<sub>A</sub>. Mientras encoge, el borde se queda <b>anclado</b> un rato y después <b>retrocede</b>, y da el menor, θ<sub>R</sub>.',
+    'La diferencia entre los dos es la <b>histéresis</b>, y mide lo heterogénea o rugosa que es la superficie. Una placa perfecta daría cero; ninguna real lo da.'] },
+  mide_b: { dib: tarjetaB, lineas: [
+    '<b>Ensayo B · ángulo de deslizamiento.</b> La gota se deposita y la platina se inclina poco a poco.',
+    'Al inclinarse, el lado de abajo avanza y el de arriba retrocede, y la gota se deforma sin moverse. Llega un punto en que <b>no aguanta más y desliza</b>: esa inclinación es α.',
+    'Es la medida que de verdad predice si una gota de lluvia va a escurrir de una superficie o quedarse pegada.'] },
+  mide_c: { dib: tarjetaC, lineas: [
+    '<b>Ensayo C · tensión superficial.</b> Aquí no hay superficie: la gota cuelga de la aguja.',
+    'La gravedad la estira y la tensión superficial la retiene. <b>La forma de equilibrio entre esas dos fuerzas depende solo de la tensión</b>, así que midiendo la forma se obtiene γ, sin tocar la gota.',
+    'Se mide el diámetro mayor y el que hay a esa misma distancia del fondo; su cociente da la forma, y de la forma sale γ en mN/m.'] },
 
   porta: { dib: escPorta, lineas: [
     'El portaobjetos entra en la ranura mecanizada <b>hasta el tope</b>.',

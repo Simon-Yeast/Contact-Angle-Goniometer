@@ -693,3 +693,48 @@ memoria se monte sola. En Raspberry Pi OS con escritorio lo hace el gestor de
 archivos; en un arranque en modo quiosco sin sesión de escritorio no hay quien
 lo haga, y hace falta `udisks2` con un agente de montaje o una regla de udev.
 Queda como P-07.
+
+---
+
+## D-020 · Una sola memoria USB a la vez, por corriente y no por puertos
+
+**Fecha:** diciembre de 2026 · **Estado:** vigente
+
+La interfaz llegó a ofrecer **dos memorias a la vez**, suponiendo que sobraban
+puertos. Sobran, pero no es ésa la limitación.
+
+**Los puertos.** El Pi 5 tiene cuatro USB-A: dos USB3 y dos USB2. El
+microscopio ocupa un USB3 y el recorte de la carcasa expone el bloque
+completo, así que físicamente quedan tres libres.
+
+**La corriente, que es lo que manda.** El Pi se alimenta por su **USB-C**
+desde el buck, sin negociación Power Delivery. Entonces el Pi declara la
+fuente como «no identificada» y **limita el total de periféricos USB a
+600 mA** (contexto §7.11). El presupuesto es:
+
+| | |
+|---|---|
+| Microscopio | ~200 mA |
+| Una memoria | ~200 mA |
+| **Total** | **400 mA** de 600, con margen |
+
+Dos memorias serían **600 mA justos**, sin margen para el pico de arranque, y
+una memoria USB3 escribiendo puede pedir bastante más que 200 mA — la norma
+USB3 permite hasta 900 mA por puerto. Así que una, y el equipo lo dice en vez
+de dejar que falle a mitad de una copia.
+
+**Lo que esto también cierra:** el USB-C **no** sirve para conectar un
+teléfono o una tableta al equipo. Es la entrada de alimentación. Para que el
+instrumento se presentara como almacenamiento a otro aparato haría falta modo
+dispositivo en ese puerto, que aquí está ocupado alimentando.
+
+**Si alguna vez hace falta más**, las salidas son pasar la alimentación al
+header de 5 V —perdiendo el polyfuse y la protección de inversión, que fue
+justo lo que se decidió no hacer— o un concentrador USB con alimentación
+propia.
+
+### Y el aviso no cambia de pantalla
+
+Conectar la memoria **abría el explorador de archivos**. A mitad de un ensayo
+eso es meterse en medio de una medición. Ahora sale una burbuja en una
+esquina que se va sola a los tres segundos, se vea la pantalla que se vea.

@@ -433,7 +433,12 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
    cortado. Misma logica que el explorador: es una pantalla de administrar. */
 #gdCapa .cab h3{font-size:var(--t-m)}
 #gdCapa .cab .btn.icono{width:calc(var(--toque-min) * .86);height:calc(var(--toque-min) * .86)}
+/* Liquido y superficie van en una fila: apilados, los cuatro campos del
+   guardado se salen de los 600 px del panel. */
+.pareja{display:grid;grid-template-columns:1fr 1fr;gap:var(--e-3)}
 #gdCapa .gdcuerpo{gap:var(--e-2)}
+#gdCapa .fila-ruta code{padding:8px var(--e-3)}
+#gdRef{margin:0;min-height:1.2em}
 #gdCapa .campo{padding:var(--e-1) var(--e-3)}
 #gdCapa .campo .rotulo{font-size:calc(var(--t-xs) * .92);margin-bottom:2px}
 #gdCapa .nombre{min-height:calc(var(--toque-min) * .84)}
@@ -492,6 +497,58 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 #manual{margin-top:10px}
 #manual summary{cursor:pointer;color:var(--acento-hondo);font-size:var(--t-s);
   min-height:40px;display:flex;align-items:center}
+/* Burbuja de aviso: aparece en una esquina, no tapa nada util y se va sola.
+   Va por encima de las capas porque un USB se puede enchufar con el
+   explorador abierto. */
+#burbuja{position:absolute;right:var(--e-3);bottom:var(--e-3);z-index:60;
+  max-width:62%;background:var(--tinta);color:var(--papel);
+  border-radius:var(--r-m);padding:var(--e-2) var(--e-3);font-size:var(--t-s);
+  box-shadow:var(--s-2);opacity:0;transform:translateY(8px);pointer-events:none;
+  transition:opacity .18s ease,transform .18s ease}
+#burbuja.on{opacity:1;transform:none}
+#burbuja b{color:var(--acento)}
+/* Ruta de archivo: tipografia de cifras, que distingue la barra de la ele
+   y el cero de la o, y recorta por la IZQUIERDA cuando no cabe, porque lo
+   que importa de una ruta larga es el final. */
+.fila-ruta{display:flex;align-items:center;gap:var(--e-2)}
+.fila-ruta code{flex:1;min-width:0;font-family:var(--cifras);font-size:var(--t-s);
+  background:var(--campo);border-radius:var(--r-s);padding:10px var(--e-3);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+.desplegable{justify-content:space-between}
+.flecha-abajo{width:0;height:0;flex:none;border:5px solid transparent;
+  border-top:6px solid var(--tinta-tenue);margin-top:3px}
+#selLista .item.otro{border-top:1px solid var(--linea);border-radius:0;margin-top:4px}
+#selLista .cuenta{font-style:normal;font-family:var(--cifras);font-size:var(--t-xs);
+  color:var(--tinta-tenue);margin-left:auto;padding-left:var(--e-2)}
+#selLista .item{display:flex;align-items:center}
+#selCapa .lista{flex:1;min-height:0;overflow-y:auto}
+/* Panel de filtro: ordenar a la izquierda y las etiquetas en grupos, con
+   casilla, porque una etiqueta marcada tiene que verse marcada sin tener
+   que comparar colores entre fichas. */
+.panel-filtro{align-items:flex-start;gap:var(--e-3)}
+.etiquetas-filtro{flex:1;min-width:0;display:flex;gap:var(--e-3);
+  overflow-x:auto;padding-bottom:2px}
+.grupo-etq{flex:none;min-width:0}
+.grupo-etq .rotulo{font-size:calc(var(--t-xs) * .9);margin-bottom:3px}
+.casilla{display:flex;align-items:center;gap:7px;border:0;background:none;
+  cursor:pointer;font-family:var(--letra);font-size:var(--t-s);color:var(--tinta);
+  min-height:calc(var(--toque-min) * .62);padding:0 6px 0 0;width:100%}
+.casilla i{width:16px;height:16px;flex:none;border-radius:4px;
+  box-shadow:inset 0 0 0 2px var(--nube);background:var(--superficie)}
+.casilla.on i{background:var(--info);box-shadow:inset 0 0 0 2px var(--info)}
+.casilla.on span{color:var(--info-hondo);font-weight:var(--w-medio)}
+.casilla em{font-style:normal;font-family:var(--cifras);font-size:var(--t-xs);
+  color:var(--tinta-tenue);margin-left:auto;padding-left:8px}
+/* El liquido en la fila: discreto, para distinguir ensayos cuyo nombre es
+   todo fecha, sin competir con el nombre. */
+#axLista .item{display:flex;align-items:center;gap:var(--e-2)}
+#axLista .etq-liq{flex:none;font-style:normal;font-size:var(--t-xs);
+  color:var(--tinta-suave);background:var(--nube);border-radius:var(--r-pildora);
+  padding:2px 9px;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#axLista .item.sel .etq-liq{background:var(--superficie);color:var(--info-hondo)}
+/* La pista de «elige un ensayo» mas pequena: sin seleccion, la columna de
+   nombres es lo que importa. */
+.ficha .pista.centrada{font-size:var(--t-xs);opacity:.85}
 </style>
 </head>
 <body>
@@ -620,21 +677,31 @@ con el mismo código que correrá en el equipo.</p>
     </div>
     <div class="gdcuerpo">
       <div class="campo">
+        <div class="rotulo">Se guardará en</div>
+        <div class="fila-ruta">
+          <code id="gdRuta"></code>
+          <button class="btn secundario icono chico" data-accion="gdCarpetaElegir"
+            aria-label="Elegir carpeta">
+            <svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v6.5A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg></button>
+        </div>
+      </div>
+      <div class="campo">
         <div class="rotulo">Nombre</div>
         <button class="btn secundario nombre" data-accion="gdNombre"><span id="gdNombre"></span></button>
       </div>
-      <div class="campo">
-        <div class="rotulo">Dónde</div>
-        <div class="chips envuelve" id="gdSitios"></div>
+      <div class="pareja">
+        <div class="campo">
+          <div class="rotulo">Líquido</div>
+          <button class="btn secundario nombre desplegable" data-accion="gdEje" data-e="liquido">
+            <span id="gdLiqV"></span><i class="flecha-abajo"></i></button>
+        </div>
+        <div class="campo">
+          <div class="rotulo">Superficie</div>
+          <button class="btn secundario nombre desplegable" data-accion="gdEje" data-e="superficie">
+            <span id="gdSupV"></span><i class="flecha-abajo"></i></button>
+        </div>
       </div>
-      <div class="campo">
-        <div class="rotulo">Superficie</div>
-        <div class="chips envuelve" id="gdSup"></div>
-      </div>
-      <div class="campo">
-        <div class="rotulo">Líquido</div>
-        <div class="chips envuelve" id="gdLiq"></div>
-      </div>
+      <p class="nota" id="gdRef"></p>
     </div>
     <div class="pie">
       <div class="crece"></div>
@@ -674,7 +741,9 @@ con el mismo código que correrá en el equipo.</p>
         <svg viewBox="0 0 24 24"><path d="M4.5 6.5h15"/><path d="M9.5 6.5V4.6h5v1.9"/><path d="M6.5 6.5 7.5 20h9l1-13.5"/></svg></button>
     </div>
     <div class="panel-filtro" id="axPanelFiltro">
-      <div class="chips" id="axChips"></div>
+      <button class="btn secundario compacto desplegable" data-accion="axOrdenar">
+        <span>Ordenar por <b id="axOrdenV"></b></span><i class="flecha-abajo"></i></button>
+      <div class="etiquetas-filtro" id="axChips"></div>
       <button class="btn texto compacto" data-accion="axLimpiar">Limpiar</button>
     </div>
     <div id="axCuerpo">
@@ -685,6 +754,23 @@ con el mismo código que correrá en el equipo.</p>
   </div>
 
   <!-- ------------------------------------------------------------ VER CSV -->
+  <div class="capa" id="selCapa">
+    <div class="cab">
+      <h3 id="selTitulo"></h3>
+      <div class="crece"></div>
+      <button class="btn secundario icono" data-accion="selCerrar" aria-label="Cerrar">
+        <span class="equis"></span></button>
+    </div>
+    <div class="axbarra">
+      <button class="btn secundario compacto buscar" data-accion="selBuscar">
+        <svg class="glifo" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/>
+        <path d="M15.4 15.4 20.5 20.5"/></svg><span id="selBuscaTexto"></span></button>
+    </div>
+    <div class="lista" id="selLista"></div>
+  </div>
+
+  <div id="burbuja"></div>
+
   <div class="capa" id="vcCapa">
     <div class="cab">
       <h3 id="vcTitulo"></h3>

@@ -126,3 +126,192 @@ function referencia(liquido, superficie) {
   if (!l || !l.sobre || !l.sobre[superficie]) return null;
   return l.sobre[superficie];
 }
+
+/* ---------------------------------------------------------------------------
+ * Fórmulas estructurales
+ *
+ * Se dibujan, no se guardan como imagen: un PNG de cada molécula pesaría más
+ * que todo este archivo y no se podría escalar al tamaño del panel.
+ *
+ * Convención esquelética, la de cualquier libro de orgánica: los carbonos de
+ * la cadena son vértices sin letra y sus hidrógenos no se escriben. Sí se
+ * escribe lo que cambia el comportamiento del líquido —los OH, el carbonilo,
+ * los halógenos—, que es justo lo que explica su tensión superficial.
+ *
+ *   at: [etiqueta, x, y]   etiqueta vacía = vértice de carbono
+ *   en: [i, j, orden]      orden 2 = enlace doble
+ *   abre: [i, ángulo]      enlace que sigue fuera del dibujo (polímeros)
+ *   anillo: [i, j]         los dos vértices entre los que va un anillo aromático
+ * ------------------------------------------------------------------------ */
+const Z = 0.866;  // media altura del zigzag: cos(30°)
+
+/* Cadena en zigzag de n vértices desde (x0,y0). */
+function zig(n, x0, y0, s) {
+  const a = [];
+  for (let i = 0; i < n; i++) a.push(['', x0 + i * Z, y0 + ((i % 2) ? (s || 0.5) : 0)]);
+  return a;
+}
+function cadena(d, n) {
+  const e = [];
+  for (let i = 0; i < n - 1; i++) e.push([d + i, d + i + 1]);
+  return e;
+}
+
+const MOLECULAS = {
+  'Agua destilada': {
+    at: [['H', -0.75, -0.29], ['O', 0, 0.3], ['H', 0.75, -0.29]],
+    en: [[0, 1], [1, 2]] },
+
+  'Glicerol': {
+    at: [...zig(3, 0.866, 0), ['HO', 0, -0.5], ['OH', 1.732, 1.5], ['OH', 3.464, -0.5]],
+    en: [[0, 1], [1, 2], [0, 3], [1, 4], [2, 5]] },
+
+  'Etilenglicol': {
+    at: [...zig(2, 0.866, 0.5), ['HO', 0, 0], ['OH', 2.598, 0.5]],
+    en: [[0, 1], [0, 2], [1, 3]] },
+
+  'Diyodometano': {
+    at: [['I', 0, 0], ['CH₂', 0.866, 0.5], ['I', 1.732, 0]],
+    en: [[0, 1], [1, 2]] },
+
+  'Formamida': {
+    at: [['H', 0, 0], ['', 0.866, 0.5], ['O', 0.866, 1.5], ['NH₂', 1.732, 0]],
+    en: [[0, 1], [1, 2, 2], [1, 3]] },
+
+  'Etanol absoluto': {
+    at: [...zig(2, 0, 0), ['OH', 1.732, 0]],
+    en: [[0, 1], [1, 2]] },
+
+  'Isopropanol': {
+    at: [...zig(3, 0, 0), ['OH', 0.866, 1.5]],
+    en: [[0, 1], [1, 2], [1, 3]] },
+
+  'n-Hexadecano': { at: zig(16, 0, 0), en: cadena(0, 16) },
+
+  'Acetona': {
+    at: [...zig(3, 0, 0), ['O', 0.866, 1.5]],
+    en: [[0, 1], [1, 2], [1, 3, 2]] },
+
+  /* Polímeros: la unidad que se repite, entre corchetes. */
+  'PTFE': {
+    at: [['', 0, 0], ['', 1, 0], ['F', 0, 1], ['F', 0, -1], ['F', 1, 1], ['F', 1, -1]],
+    en: [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5]],
+    abre: [0, 1], corchetes: [-0.55, 1.55], rep: 'n' },
+
+  'Poliestireno': {
+    at: [['', 0, 0], ['', 1, 0], ['H', 0, 1], ['H', 0, -1], ['H', 1, 1], ['', 1, -1.1]],
+    en: [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5]],
+    anillo: [5, 1], abre: [0, 1], corchetes: [-0.55, 1.75], rep: 'n' },
+
+  'Acrílico (PMMA)': {
+    at: [['', 0, 0], ['', 1, 0], ['H', 0, 1], ['H', 0, -1], ['CH₃', 1, 1],
+         ['', 1, -1.15], ['O', 0.1, -1.75], ['OCH₃', 1.95, -1.75]],
+    en: [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [5, 6, 2], [5, 7]],
+    abre: [0, 1], corchetes: [-0.6, 2.9], rep: 'n' },
+};
+
+/* Dibuja la fórmula como SVG. Devuelve '' si no hay estructura que dibujar:
+ * el vidrio y el aluminio son sólidos amorfos y una «molécula» de vidrio no
+ * existe, así que inventarle una sería peor que no poner nada. */
+function molecula(nombre, alto) {
+  const m = MOLECULAS[nombre];
+  if (!m) return '';
+  const U = 30, P = 20, H = alto || 118;
+  const xs = m.at.map(a => a[1]), ys = m.at.map(a => a[2]);
+  if (m.corchetes) { xs.push(m.corchetes[0], m.corchetes[1]); }
+  if (m.abre) { xs.push(Math.min(...xs) - 0.9, Math.max(...xs) + 0.9); }
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  /* El anillo aromatico cuelga por debajo de su vertice: si no se cuenta en
+   * el alto, el viewBox lo corta por la mitad. */
+  if (m.anillo) ys.push(m.at[m.anillo[0]][2] - 1.56);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const px = x => (x - x0) * U + P, py = y => (y1 - y) * U + P;
+  /* Punto decimal, no coma: dec() formatea en español y «20,0» en un
+   * atributo de SVG es inválido, así que el navegador descartaba la línea. */
+  const n = (v, d) => v.toFixed(d);
+  const an = (x1 - x0) * U + 2 * P, al = (y1 - y0) * U + 2 * P;
+
+  /* El enlace se acorta en el extremo que lleva letra, para que no se meta
+   * por debajo del texto. El recorte crece con lo larga que sea la etiqueta. */
+  /* El recorte se limita a poco más de un tercio del enlace. Sin tope, una
+   * etiqueta larga en un enlace corto se comía la línea entera y hasta la
+   * daba la vuelta: eso era lo que partía el diyodometano. */
+  const radio = i => { const t = m.at[i][0]; return t ? 7 + 4.6 * t.length : 0; };
+  const linea = (xa, ya, xb, yb, cl) =>
+    `<line x1="${n(xa, 1)}" y1="${n(ya, 1)}" x2="${n(xb, 1)}" y2="${n(yb, 1)}"${cl || ''}/>`;
+
+  let d = '';
+  for (const [i, j, orden] of m.en) {
+    let ax = px(m.at[i][1]), ay = py(m.at[i][2]);
+    let bx = px(m.at[j][1]), by = py(m.at[j][2]);
+    const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L;
+    const tope = L * 0.37;
+    const ra = Math.min(radio(i), tope), rb = Math.min(radio(j), tope);
+    ax += ux * ra; ay += uy * ra; bx -= ux * rb; by -= uy * rb;
+    if (orden === 2) {
+      const ox = -uy * 2.8, oy = ux * 2.8;
+      d += linea(ax + ox, ay + oy, bx + ox, by + oy) + linea(ax - ox, ay - oy, bx - ox, by - oy);
+    } else d += linea(ax, ay, bx, by);
+  }
+  if (m.anillo) {
+    const [i] = m.anillo, cx = px(m.at[i][1]), cy = py(m.at[i][2]) + U * 0.78, r = U * 0.78;
+    void cx;
+    let p = '';
+    for (let k = 0; k < 6; k++) {
+      const a = (k * 60 - 90) * Math.PI / 180;
+      p += (k ? 'L' : 'M') + n(cx + r * Math.cos(a), 1) + ' ' + n(cy + r * Math.sin(a), 1);
+    }
+    d += `<path d="${p}Z"/><circle cx="${n(cx, 1)}" cy="${n(cy, 1)}" r="${n(r * 0.56, 1)}"/>`;
+  }
+  if (m.abre) {
+    const ya = py(m.at[0][2]);
+    d += linea(px(x0) + 4, ya, px(m.at[0][1]), ya) +
+         linea(px(m.at[1][1]), ya, px(x1) - 4, ya);
+  }
+  if (m.corchetes) {
+    const [ca, cb] = m.corchetes, t = py(y1) - 10, b = py(y0) + 10, g = 7;
+    d += `<path d="M${n(px(ca) + g, 1)} ${n(t, 1)}h${-g}v${n(b - t, 1)}h${g}"/>` +
+         `<path d="M${n(px(cb) - g, 1)} ${n(t, 1)}h${g}v${n(b - t, 1)}h${-g}"/>` +
+         `<text class="rep" x="${n(px(cb) + 4, 1)}" y="${n(b + 2, 1)}">${m.rep}</text>`;
+  }
+  const txt = m.at.map(([t, x, y]) => t
+    ? `<text x="${n(px(x), 1)}" y="${n(py(y), 1)}">${t}</text>` : '').join('');
+
+  return `<svg class="molecula" viewBox="0 0 ${n(an, 0)} ${n(al, 0)}"` +
+    ` style="max-height:${H}px" role="img" aria-label="Fórmula estructural de ${nombre}">` +
+    d + txt + '</svg>';
+}
+
+/* ---------------------------------------------------------------------------
+ * Grados de pureza
+ *
+ * Solo los líquidos en que el grado cambia de verdad el resultado. Poner una
+ * barra de «99,5 % y nada más» en los nueve sería ruido: una barra de un solo
+ * color no dice nada. Aquí dice algo, y es el aviso de que medir con alcohol
+ * de farmacia al 70 % en lugar del de laboratorio no es la misma medida.
+ * γ en mN/m a 20 °C; «≈» donde el valor depende del lote.
+ * ------------------------------------------------------------------------ */
+const GRADOS = {
+  'Agua destilada': { nota: 'El agua del grifo trae sales e, sobre todo, restos ' +
+      'de jabón de los vasos: la tensión apenas se mueve, pero el ángulo sí.',
+    g: [{ n: 'Destilada', gamma: 72.8, p: [['H₂O', 99.99], ['sales disueltas', 0.01]] },
+        { n: 'Del grifo', gamma: 72.9, aprox: true,
+          p: [['H₂O', 99.95], ['sales disueltas', 0.05]] }] },
+  'Etanol absoluto': { nota: 'El etanol y el agua forman un azeótropo al 96 %: ' +
+      'por destilación simple no se pasa de ahí, y el absoluto se consigue con ' +
+      'un desecante. El del 96 % es más barato y bastante común en el laboratorio.',
+    g: [{ n: 'Absoluto (99,5 %)', gamma: 22.1, p: [['etanol', 99.5], ['agua', 0.5]] },
+        { n: 'Azeotrópico (96 %)', gamma: 22.8, aprox: true,
+          p: [['etanol', 95.6], ['agua', 4.4]] }] },
+  'Isopropanol': { nota: 'El de 70 % es el alcohol antiséptico de farmacia. Tiene ' +
+      'casi un tercio de agua, y eso le sube la tensión superficial más de dos ' +
+      'unidades: no sirve para sustituir al de laboratorio en una medida.',
+    g: [{ n: 'Laboratorio (99,5 %)', gamma: 21.7, p: [['isopropanol', 99.5], ['agua', 0.5]] },
+        { n: 'Antiséptico (70 %)', gamma: 24.0, aprox: true,
+          p: [['isopropanol', 70], ['agua', 30]] }] },
+  'Glicerol': { nota: 'La glicerina es higroscópica: un frasco abierto va ' +
+      'tomando agua del aire y se va acercando al grado del 85 % sin que se note.',
+    g: [{ n: 'Anhidro (99,5 %)', gamma: 63.4, p: [['glicerol', 99.5], ['agua', 0.5]] },
+        { n: 'Farmacéutico (85 %)', gamma: 65.7, aprox: true,
+          p: [['glicerol', 85], ['agua', 15]] }] },
+};

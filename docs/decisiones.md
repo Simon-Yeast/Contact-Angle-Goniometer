@@ -738,3 +738,51 @@ propia.
 Conectar la memoria **abría el explorador de archivos**. A mitad de un ensayo
 eso es meterse en medio de una medición. Ahora sale una burbuja en una
 esquina que se va sola a los tres segundos, se vea la pantalla que se vea.
+
+## D-021 · Fórmulas estructurales dibujadas, no guardadas como imagen
+
+Las moléculas de la base se dibujan con un motor de unas setenta líneas que
+toma una lista de átomos y enlaces y emite SVG. La alternativa era guardar un
+PNG por material.
+
+Se dibujan porque:
+
+- Un PNG legible de cada una pesaría más que todo `materiales.js` junto, y el
+  equipo arranca de una SD.
+- El SVG escala al tamaño del panel y hereda el color de la letra, así que
+  funciona igual en tema claro y oscuro sin duplicar los archivos.
+- La notación esquelética se puede ajustar: si mañana hay que marcar un grupo
+  funcional, se cambia un dato, no se vuelve a dibujar una imagen.
+
+Se usa la convención esquelética de orgánica: los carbonos de cadena son
+vértices sin letra y sus hidrógenos no se escriben; sí se escribe lo que
+cambia el comportamiento del líquido (los OH, el carbonilo, los halógenos),
+que es justo lo que explica la tensión superficial.
+
+**Dónde NO se dibuja nada.** El vidrio, el vidrio silanizado, el aluminio y el
+Parafilm no tienen fórmula estructural: son sólidos amorfos o mezclas. Una
+«molécula de vidrio» no existe, así que la ficha no enseña ninguna. Los tres
+polímeros (PTFE, poliestireno, PMMA) sí, como unidad repetitiva entre
+corchetes, que es como se representan de verdad.
+
+**Trampa encontrada.** `dec()` formatea en español, con coma decimal. Un
+`x1="20,0"` en un SVG es inválido y el navegador descarta el elemento entero
+sin decir nada: las moléculas salían a medias. Las coordenadas van con
+`toFixed()`. Hay una prueba que recorre todas las estructuras y falla si
+aparece una coma dentro de un atributo numérico, porque el fallo es mudo y
+volvería a pasar.
+
+## D-022 · Grados de pureza solo donde cambian el resultado
+
+La barra de composición sale en cuatro líquidos (agua, etanol, isopropanol,
+glicerol) y no en los nueve. En los otros cinco el grado de laboratorio es el
+único que se usa y la barra sería de un solo color, que no dice nada.
+
+Donde sale, dice algo concreto: el isopropanol del botiquín al 70 % tiene casi
+un tercio de agua y γ sube de 21,7 a ≈24 mN/m. Medir con ese en lugar del de
+laboratorio no es la misma medida, y es un error fácil de cometer porque los
+dos frascos dicen «isopropanol». La glicerina es higroscópica y se va acercando
+sola al grado del 85 %. El etanol de 96 % es el azeótropo y es más barato, así
+que aparece en los laboratorios sin que nadie lo haya pedido.
+
+Los valores marcados con «≈» dependen del lote y la ficha lo dice.

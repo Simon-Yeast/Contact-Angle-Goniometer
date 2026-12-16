@@ -227,18 +227,23 @@ function selectorPintar(actual) {
    * entradas para llegar a él, justo a quien ya sabe que lo suyo no está en
    * la lista. Arriba se ve sin desplazar y no estorba a quien sí va a
    * elegir de la lista, porque lo suyo está en la línea siguiente. */
+  /* Nombre y descripción en la MISMA línea, separados por un punto medio.
+   * Apilados, la descripción obligaba a que cada fila fuera alta y aun así
+   * dejaba las dos líneas pequeñas; en una sola caben las dos con más
+   * cuerpo de letra, que es lo que se toca con el dedo. */
   $('selLista').innerHTML = (selPermiteOtro
     ? '<button class="item fila-sel otro" data-accion="selOtro">' +
-      '<div class="tx"><b>Escribir otro…</b>' +
-      '<span>Si no está en la lista, se añade</span></div></button>'
+      svg('mas') + '<b>Otro</b>' +
+      '<span class="sub">Escribir uno que no esté en la lista</span></button>'
     : '') + (vis.map(o =>
     `<button class="item fila-sel${o.v === actual ? ' sel' : ''}" data-accion="selElegir"` +
-    ` data-v="${o.v}"><div class="tx"><b>${o.v}</b>` +
-    (o.sub ? `<span>${o.sub}</span>` : '') + '</div>' +
-    /* El recuento va en gris y a la derecha: dice cuántos ensayos hay ya con
-     * ese material sin competir con el nombre. */
-    (o.n ? `<em class="cuenta">${o.n}</em>` : '') + '</button>').join('') ||
-    '<div class="vacio-lista">Nada coincide. Usa «Escribir otro».</div>');
+    ` data-v="${o.v}"><b>${o.v}</b>` +
+    (o.sub ? `<span class="sub">${o.sub}</span>` : '') +
+    /* «3 ensayos» y no «3» a secas: un número suelto a la derecha no dice
+     * de qué es. Hay sitio de sobra para la palabra. */
+    (o.n ? `<em class="cuenta">${o.n} ${o.n === 1 ? 'ensayo' : 'ensayos'}</em>` : '') +
+    '</button>').join('') ||
+    '<div class="vacio-lista">Nada coincide. Usa «Otro».</div>');
 }
 
 /* ------------------------------------------------------- guardar un ensayo */
@@ -456,12 +461,13 @@ let axBusca = '', axFiltros = [], axPortapapeles = null, axOrden = 'fecha';
  * se ve el contenido antes de decidir, que es justo lo que hace falta para
  * decidir bien. Reusar la misma pantalla también significa que se aprende
  * una sola vez. */
-let axModo = 'ver', axAlElegir = null;
+let axModo = 'ver', axAlElegir = null, axDestaca = null;
 
-function archivosAbrir(modo, alElegir) {
+function archivosAbrir(modo, alElegir, destaca) {
   const fs = fsLeer();
-  axModo = modo === 'elegir' ? 'elegir' : 'ver';
+  axModo = (modo === 'elegir' || modo === 'comparar') ? modo : 'ver';
   axAlElegir = alElegir || null;
+  axDestaca = destaca || null;
   if (!fs.vol[axVol] || axVol === '*' || (axModo === 'elegir' && axVol === '*'))
     { axVol = 'interno'; axCar = null; }
   axSel = null;
@@ -494,6 +500,14 @@ function axVisibles(fs) {
     tamano:     (a, b) => tam(b.r) - tam(a.r)
   };
   L.sort(ORD[axOrden] || ORD.fecha);
+  /* Al comparar, los ensayos del material que se está mirando suben arriba.
+   * No se filtran los demás: un ensayo mal etiquetado es justo el que la
+   * comparación automática no alcanza, y es para eso para lo que existe
+   * este modo. Subirlos basta; esconder el resto lo rompería. */
+  if (axModo === 'comparar' && axDestaca) {
+    const casa = x => (x.r.etiquetas || {})[axDestaca.eje] === axDestaca.nombre;
+    L = L.filter(casa).concat(L.filter(x => !casa(x)));
+  }
   return L;
 }
 
@@ -529,6 +543,7 @@ const ORDENES = [
 const IC = {
   carpeta: '<path d="M2.5 7A1.5 1.5 0 0 1 4 5.5h5L11.4 8.5H20A1.5 1.5 0 0 1 21.5 10v8.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5z"/>',
   archivo: '<path d="M6 3.5h7l5 5v12H6z"/><path d="M13 3.5v5h5"/>',
+  mas: '<path d="M12 5.2v13.6" stroke-width="2.6"/><path d="M5.2 12h13.6" stroke-width="2.6"/>',
   disco: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 9h6"/>',
   usb: '<path d="M12 20V7"/><path d="M8.5 10.5 12 7l3.5 3.5"/><rect x="9" y="19" width="6" height="2" rx="1"/>',
   buscar: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4 20.5 20.5"/>',
@@ -609,7 +624,9 @@ function archivosPintar() {
 
   $('axLista').innerHTML = L.length
     ? L.map((x, i) =>
-      `<button class="item fila-sel${i === axSel ? ' sel' : ''}${x.r.ajeno ? ' ajeno' : ''}"` +
+      `<button class="item fila-sel${i === axSel ? ' sel' : ''}${x.r.ajeno ? ' ajeno' : ''}` +
+      `${axModo === 'comparar' && axDestaca &&
+         (x.r.etiquetas || {})[axDestaca.eje] === axDestaca.nombre ? ' casa' : ''}"` +
       ` data-accion="axSel" data-i="${i}">` +
       `<div class="tx"><b>${x.r.nombre}</b><span>${x.r.ajeno
         ? 'ajeno · ' + x.r.peso
@@ -624,9 +641,19 @@ function archivosPintar() {
 
   axPanel(L[axSel]);
   $('axCapa').classList.toggle('modo-elegir', axModo === 'elegir');
-  $('axTitulo').textContent = axModo === 'elegir' ? 'Elegir dónde guardar' : 'Ensayos guardados';
+  $('axCapa').classList.toggle('modo-comparar', axModo === 'comparar');
+  $('axTitulo').textContent =
+    axModo === 'elegir' ? 'Elegir dónde guardar'
+    : axModo === 'comparar' ? `Comparar con ${axDestaca.nombre}`
+    : 'Ensayos guardados';
   if (axModo === 'elegir')
     $('axDestino').textContent = rutaDe(fs, axVol, axCar);
+  if (axModo === 'comparar') {
+    const n = L.filter(x => (x.r.etiquetas || {})[axDestaca.eje] === axDestaca.nombre).length;
+    $('axAviso').textContent = n
+      ? `Tus ${n} ${n === 1 ? 'ensayo' : 'ensayos'} con ${axDestaca.nombre} van primero y marcados. Toca uno para compararlo.`
+      : `No hay ensayos etiquetados con ${axDestaca.nombre}. Puedes elegir cualquier otro.`;
+  }
   const hay = axSel != null;
   for (const id of ['axCopiar', 'axMover', 'axBorrar'])
     $(id).disabled = !hay;
@@ -730,7 +757,17 @@ function axGuardarY(fn) {
  * uno. Y cuando algo cae fuera, la pregunta correcta casi nunca es «¿falla
  * el equipo?» sino «¿estaba la superficie como yo creía?».
  */
-let mtEje = 'liquido', mtSel = null;
+let mtEje = 'liquido', mtSel = null, mtGrado = 0, mtExtra = [];
+
+/* Una clave estable para señalar un ensayo: volumen, carpeta y nombre. No
+ * sirve el índice solo, porque mover o borrar otro ensayo lo correría. */
+const claveDe = (vid, car, r) => vid + '|' + (car || '') + '|' + r.nombre;
+function porClave(fs, k) {
+  const [vid, car, nom] = k.split('|');
+  const v = fs.vol[vid];
+  if (!v) return null;
+  return (lista(v, car || null) || []).find(r => r.nombre === nom) || null;
+}
 
 function materialesAbrir(eje, nombre) {
   mtEje = eje || 'liquido';
@@ -778,13 +815,20 @@ function materialesPintar() {
   for (const eje of ['liquido', 'superficie'])
     for (const m of DB[eje]) cuentas[eje + '|' + m.n] = ensayosCon(fs, eje, m.n).length;
 
-  const grupo = (eje, titulo) =>
-    `<div class="rotulo sep">${titulo}</div>` + DB[eje].map(m =>
-      `<button class="nodo${mtEje === eje && mtSel === m.n ? ' sel' : ''}"` +
-      ` data-accion="mtIr" data-e="${eje}" data-n="${m.n}"><span>${m.n}</span>` +
-      (cuentas[eje + '|' + m.n] ? `<em class="cuenta">${cuentas[eje + '|' + m.n]}</em>` : '') +
-      '</button>').join('');
-  $('mtLista').innerHTML = grupo('liquido', 'Líquidos') + grupo('superficie', 'Superficies');
+  /* Pestañas en lugar de dos listas seguidas. Con dos listas, las superficies
+   * quedaban debajo de todos los líquidos: hoy son nueve y se llega con un
+   * desplazamiento corto, pero la base está hecha para crecer y en cuanto haya
+   * veinte líquidos nadie se enterará de que hay superficies. Una pestaña dice
+   * que existen aunque no se vean. */
+  $('mtPest').innerHTML = [['liquido', 'Líquidos'], ['superficie', 'Superficies']]
+    .map(([e, t]) => `<button class="pest${mtEje === e ? ' sel' : ''}"` +
+      ` data-accion="mtPestana" data-e="${e}">${t}</button>`).join('');
+
+  $('mtLista').innerHTML = DB[mtEje].map(m =>
+    `<button class="nodo${mtSel === m.n ? ' sel' : ''}"` +
+    ` data-accion="mtIr" data-e="${mtEje}" data-n="${m.n}"><span>${m.n}</span>` +
+    (cuentas[mtEje + '|' + m.n] ? `<em class="cuenta">${cuentas[mtEje + '|' + m.n]}</em>` : '') +
+    '</button>').join('');
 
   const m = buscarMaterial(mtEje, mtSel);
   if (!m) { $('mtFicha').innerHTML = ''; return; }
@@ -801,46 +845,88 @@ function materialesPintar() {
       : `<div><span>Energía superficial</span><b>${m.energia}</b></div>`) +
     `<div><span>Ensayos tuyos</span><b>${mios.length}</b></div></div>`;
 
-  let tabla = '';
-  if (m.sobre) {
-    tabla = '<h5>Ángulo de contacto típico</h5><table class="tabla-ref"><tbody>' +
-      Object.entries(m.sobre).map(([sup, [a, b]]) =>
-        `<tr><td>${sup}</td><td><b>${a}–${b}°</b></td></tr>`).join('') +
-      '</tbody></table>';
-  } else {
-    const conEste = LIQUIDOS.filter(l => l.sobre && l.sobre[m.n]);
-    if (conEste.length)
-      tabla = '<h5>Ángulo de contacto típico sobre esta superficie</h5>' +
-        '<table class="tabla-ref"><tbody>' + conEste.map(l =>
-          `<tr><td>${l.n}</td><td><b>${l.sobre[m.n][0]}–${l.sobre[m.n][1]}°</b></td></tr>`).join('') +
-        '</tbody></table>';
-  }
+  const estr = molecula(m.n);
+  const dibujo = estr
+    ? `<div class="estructura">${estr}<span class="pie-fig">Fórmula estructural` +
+      (MOLECULAS[m.n].corchetes ? ' · unidad repetitiva' : '') + '</span></div>'
+    : '';
 
-  /* La comparación. Para cada ensayo propio se busca el intervalo que le
-   * corresponde: si el ensayo es C, el de la tensión del líquido; si no, el
-   * de la pareja líquido-superficie, que hace falta conocer las dos. */
-  let comp = '<h5>Tus ensayos frente a la base</h5>';
-  if (!mios.length) {
-    comp += '<p class="pista">Todavía no has guardado ningún ensayo con este ' +
+  $('mtFicha').innerHTML = `<h4>${m.n}</h4>` + caja + dibujo +
+    `<p class="desc">${m.d}</p>` + gradosHtml(m) + tablaRef(m) + comparacion(fs, m, mios);
+}
+
+/* La barra de grados, con el mismo reparto que la de almacenamiento de un
+ * teléfono: un rectángulo partido en colores. Sirve porque la diferencia
+ * entre dos grados es justo una proporción, y verla de un vistazo evita la
+ * confusión de siempre —que el alcohol del botiquín y el del laboratorio no
+ * son el mismo líquido. */
+function gradosHtml(m) {
+  const G = GRADOS[m.n];
+  if (!G) return '';
+  const i = Math.min(mtGrado, G.g.length - 1), g = G.g[i];
+  const tramos = g.p.map((x, k) =>
+    `<span class="tramo c${k}" style="width:${x[1].toFixed(2)}%"></span>`).join('');
+  const leyenda = g.p.map((x, k) =>
+    `<em class="ley c${k}">${x[0]} ${dec(x[1], x[1] % 1 ? 2 : 0)} %</em>`).join('');
+  return '<h5>Grado y composición</h5>' +
+    '<div class="pestanas-grado">' + G.g.map((x, k) =>
+      `<button class="pest chica${k === i ? ' sel' : ''}" data-accion="mtGradoIr"` +
+      ` data-i="${k}">${x.n}</button>`).join('') + '</div>' +
+    `<div class="barra-comp">${tramos}</div><div class="leyenda">${leyenda}</div>` +
+    `<p class="pista">γ ${g.aprox ? '≈' : '='} <b>${dec(g.gamma, 1)} mN/m</b> a 20 °C` +
+    (g.aprox ? ' (aproximada: depende del lote)' : '') + `. ${G.nota}</p>`;
+}
+
+function tablaRef(m) {
+  if (m.sobre)
+    return '<h5>Ángulo de contacto típico</h5><table class="tabla-ref"><tbody>' +
+      Object.entries(m.sobre).map(([sup, [a, b]]) =>
+        `<tr><td>${sup}</td><td><b>${a}–${b}°</b></td></tr>`).join('') + '</tbody></table>';
+  const conEste = LIQUIDOS.filter(l => l.sobre && l.sobre[m.n]);
+  if (!conEste.length) return '';
+  return '<h5>Ángulo de contacto típico sobre esta superficie</h5>' +
+    '<table class="tabla-ref"><tbody>' + conEste.map(l =>
+      `<tr><td>${l.n}</td><td><b>${l.sobre[m.n][0]}–${l.sobre[m.n][1]}°</b></td></tr>`).join('') +
+    '</tbody></table>';
+}
+
+/* La comparación. Para cada ensayo propio se busca el intervalo que le
+ * corresponde: si el ensayo es C, el de la tensión del líquido; si no, el
+ * de la pareja líquido-superficie, que hace falta conocer las dos. */
+function comparacion(fs, m, mios) {
+  const extra = mtExtra.map(k => {
+    const r = porClave(fs, k);
+    return r && !mios.some(x => x.r === r) ? { r, val: valorDe(r), manual: true } : null;
+  }).filter(x => x && x.val);
+  const todos = mios.concat(extra);
+
+  let h = '<h5>Tus ensayos frente a la base</h5>';
+  if (!todos.length) {
+    h += '<p class="pista">Todavía no has guardado ningún ensayo con este ' +
       'material. En cuanto guardes uno, aparecerá aquí junto al valor de literatura.</p>';
   } else {
-    comp += mios.map(({ r, val }) => {
+    h += todos.map(({ r, val, manual }) => {
       const e = r.etiquetas || {};
       const ref = r.ensayo === 'C'
         ? (buscarMaterial('liquido', e.liquido) || {}).rango
         : referencia(e.liquido, e.superficie);
       const cab = `<div class="cab-comp"><b>${r.nombre}</b>` +
-        `<span>${r.ensayo} · ${e.liquido || '—'} sobre ${e.superficie || '—'}</span></div>`;
+        `<span>${r.ensayo} · ${e.liquido || '—'} sobre ${e.superficie || '—'}` +
+        (manual ? ' · añadido a mano' : '') + '</span></div>';
       const med = `<div class="medido"><b>${dec(val.n, 2)}</b><span>${val.u} medido</span></div>`;
-      return '<div class="comp">' + cab + med +
+      return `<div class="comp${manual ? ' manual' : ''}">` + cab + med +
         (ref ? barraRef(val.n, ref[0], ref[1], val.u)
              : '<p class="pista">La base no tiene valor de referencia para esa ' +
                'pareja, así que no hay con qué contrastarlo.</p>') + '</div>';
     }).join('');
   }
-
-  $('mtFicha').innerHTML = `<h4>${m.n}</h4>` + caja +
-    `<p class="desc">${m.d}</p>` + tabla + comp;
+  /* El botón: la comparación automática solo alcanza a los ensayos ETIQUETADOS
+   * con este material, y un ensayo sin etiquetar o etiquetado de otra forma
+   * queda fuera sin que se sepa por qué. Con el botón se elige a mano. */
+  return h + '<button class="btn secundario ancho" data-accion="mtComparar">' +
+    `Comparar con un ensayo…</button>` +
+    (mtExtra.length ? '<button class="btn plano ancho" data-accion="mtQuitarExtra">' +
+      'Quitar los añadidos a mano</button>' : '');
 }
 
 /* ------------------------------------------------------------- acciones */
@@ -890,8 +976,31 @@ Object.assign(ACCIONES, {
   barArchivos: archivosAbrir,
   barMateriales: () => materialesAbrir('liquido', null),
   mtCerrar: () => $('mtCapa').classList.remove('on'),
-  mtIr: b => { mtEje = b.dataset.e; mtSel = b.dataset.n; materialesPintar(); },
-  axCerrar: () => { $('axCapa').classList.remove('on'); axModo = 'ver'; },
+  mtIr: b => { mtEje = b.dataset.e; mtSel = b.dataset.n; mtGrado = 0; materialesPintar(); },
+  mtPestana: b => {
+    mtEje = b.dataset.e; mtGrado = 0;
+    mtSel = (DB[mtEje][0] || {}).n || null;
+    materialesPintar();
+  },
+  mtGradoIr: b => { mtGrado = +b.dataset.i; materialesPintar(); },
+  mtQuitarExtra: () => { mtExtra = []; materialesPintar(); },
+  /* Comparar: el explorador entero otra vez, en su tercer modo. Los ensayos
+   * del material que se está mirando suben arriba del todo y se marcan, que es
+   * lo que casi siempre se busca, pero el resto sigue ahí: si no estuviera,
+   * el botón no serviría para lo único que la comparación automática no hace,
+   * que es alcanzar un ensayo mal etiquetado o sin etiquetar. */
+  mtComparar: () => {
+    const m = buscarMaterial(mtEje, mtSel);
+    if (!m) return;
+    archivosAbrir('comparar', k => {
+      if (!mtExtra.includes(k)) mtExtra.push(k);
+      materialesPintar();
+    }, { eje: mtEje, nombre: m.n });
+  },
+  axCerrar: () => {
+    $('axCapa').classList.remove('on');
+    axModo = 'ver'; axAlElegir = null; axDestaca = null;
+  },
   axAceptarDestino: () => {
     const al = axAlElegir;
     $('axCapa').classList.remove('on');
@@ -903,7 +1012,22 @@ Object.assign(ACCIONES, {
   /* Volver a tocar el archivo elegido lo deselecciona y encoge la ficha. Es
    * lo que hace cualquier explorador, y aquí hace falta más: sin ratón no
    * existe el «clic en el vacío» para soltar la selección. */
-  axSel: b => { const i = +b.dataset.i; axSel = (axSel === i ? null : i); archivosPintar(); },
+  axSel: b => {
+    const i = +b.dataset.i;
+    /* Al comparar, tocar un ensayo ES elegirlo: no hay nada que hacer
+     * después, así que pedir un segundo toque en un botón «aceptar» sería
+     * un paso de más. */
+    if (axModo === 'comparar') {
+      const x = axVisibles(fsLeer())[i];
+      if (!x) return;
+      const al = axAlElegir;
+      $('axCapa').classList.remove('on');
+      axModo = 'ver'; axAlElegir = null; axDestaca = null;
+      if (al) al(claveDe(x.vol, x.car, x.r));
+      return;
+    }
+    axSel = (axSel === i ? null : i); archivosPintar();
+  },
   /* Tocar un archivo asomado en el árbol lleva a su sitio y lo deja
    * elegido, que es lo que espera quien lo vio ahí. */
   axAsoma: b => {

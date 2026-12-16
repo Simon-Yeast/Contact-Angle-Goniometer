@@ -329,6 +329,19 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .item.fila-sel.hundido{background:var(--campo);box-shadow:inset 0 0 0 2px var(--tinta-tenue)}
 .item.fila-sel .tx b{font-size:var(--t-m);font-weight:var(--w-medio);display:block;line-height:1.2}
 .item.fila-sel .tx span{font-size:var(--t-s);color:var(--tinta-suave);line-height:1.2}
+/* Filas de una sola linea: mas altas y mas juntas. El hueco entre el buscador
+   y la primera fila se mantiene; el que sobraba era el de fila a fila. */
+#selLista{gap:var(--e-1)}
+#selLista .item.fila-sel{min-height:calc(var(--toque-min) * 1.22);gap:0}
+#selLista .item.fila-sel > b{flex:none;font-size:var(--t-l);font-weight:var(--w-medio)}
+#selLista .item.fila-sel > .sub{flex:1;min-width:0;font-size:var(--t-m);
+  color:var(--tinta-suave);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#selLista .item.fila-sel > .sub::before{content:'·';padding:0 var(--e-3);
+  color:var(--tinta-tenue);font-weight:var(--w-medio)}
+/* .glifo solo hereda trazo dentro de .btn y .nodo; aqui hay que darselo. */
+#selLista .item.fila-sel > .glifo{flex:none;width:1.4em;height:1.4em;
+  margin-right:var(--e-3);fill:none;stroke:var(--acento-hondo);
+  stroke-linecap:round}
 #axDetalle .pista{margin:0}
 .vacio-lista{color:var(--tinta-tenue);font-size:var(--t-s);padding:var(--e-4) 0}
 .campo{background:var(--superficie);border-radius:var(--r-l);padding:var(--e-2) var(--e-4);
@@ -529,13 +542,64 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .flecha-abajo{width:0;height:0;flex:none;border:5px solid transparent;
   border-top:6px solid var(--tinta-tenue);margin-top:3px}
 #selLista .item.otro{margin-bottom:var(--e-2);box-shadow:inset 0 0 0 2px var(--nube)}
-#selLista .item.otro .tx b{color:var(--acento-hondo)}
-#selLista .cuenta{font-style:normal;font-family:var(--cifras);font-size:var(--t-xs);
-  color:var(--tinta-tenue);margin-left:auto;padding-left:var(--e-2)}
+#selLista .item.otro > b{color:var(--acento-hondo)}
+#selLista .cuenta{font-style:normal;font-family:var(--cifras);font-size:var(--t-s);
+  color:var(--tinta-tenue);margin-left:auto;padding-left:var(--e-3);flex:none}
 #selLista .item{display:flex;align-items:center}
 #selCapa .lista{flex:1;min-height:0;overflow-y:auto}
 /* ---- consulta de la base de materiales ---- */
 #mtCuerpo{flex:1;min-height:0;display:grid;grid-template-columns:28% 1fr;gap:var(--e-3)}
+.columna-izq{min-height:0;display:flex;flex-direction:column;gap:var(--e-2)}
+/* Pestañas: un riel con el seleccionado hundido en claro. Dos listas seguidas
+   escondían las superficies detrás de todos los líquidos. */
+.pestanas{display:flex;gap:4px;background:var(--campo);border-radius:var(--r-l);
+  padding:4px;flex:none}
+.pest{flex:1;border:0;background:transparent;font-family:var(--letra);
+  font-size:var(--t-s);font-weight:var(--w-medio);color:var(--tinta-suave);
+  padding:9px 4px;border-radius:calc(var(--r-l) - 4px);cursor:pointer;
+  min-height:calc(var(--toque-min) * .78)}
+.pest.sel{background:var(--superficie);color:var(--acento-hondo);box-shadow:var(--s-1)}
+.pest.chica{flex:none;padding:7px var(--e-3);font-size:var(--t-xs)}
+.pestanas-grado{display:flex;gap:4px;background:var(--campo);border-radius:var(--r-l);
+  padding:4px;margin-bottom:var(--e-2)}
+/* La estructura: trazo fino, letras del mismo cuerpo que el texto pequeño. */
+.estructura{background:var(--campo);border-radius:var(--r-l);padding:var(--e-3);
+  margin-bottom:var(--e-3);display:flex;flex-direction:column;align-items:center;
+  gap:6px}
+.molecula{width:100%;max-width:100%;fill:none;stroke:var(--tinta);stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+.molecula text{fill:var(--tinta);stroke:none;font-family:var(--letra);
+  font-size:13px;font-weight:var(--w-medio);text-anchor:middle;dominant-baseline:central}
+.molecula text.rep{font-size:11px;text-anchor:start;dominant-baseline:auto;
+  fill:var(--tinta-suave)}
+.pie-fig{font-size:var(--t-xs);color:var(--tinta-tenue)}
+/* Barra de composición, como la de almacenamiento de un teléfono. */
+.barra-comp{display:flex;height:16px;border-radius:999px;overflow:hidden;
+  background:var(--campo);margin-bottom:var(--e-2)}
+.barra-comp .tramo{min-width:2px}
+.tramo.c0,.ley.c0::before{background:var(--acento)}
+.tramo.c1,.ley.c1::before{background:var(--info)}
+.tramo.c2,.ley.c2::before{background:var(--pendiente)}
+.leyenda{display:flex;flex-wrap:wrap;gap:var(--e-2) var(--e-4);margin-bottom:var(--e-2)}
+.ley{font-style:normal;font-size:var(--t-xs);color:var(--tinta-suave);
+  display:flex;align-items:center}
+.ley::before{content:'';width:9px;height:9px;border-radius:3px;margin-right:6px;
+  flex:none}
+.btn.ancho{width:100%;margin-top:var(--e-3)}
+.btn.plano{background:transparent;box-shadow:none;color:var(--tinta-suave);
+  font-size:var(--t-s);margin-top:4px}
+.comp.manual{box-shadow:inset 0 0 0 2px var(--info-borde)}
+/* Modo comparar: se marcan los que llevan el material que se está mirando. */
+/* El explorador se abre DESDE la ficha de materiales y desde la de guardar,
+   nunca al reves, asi que cuando esta abierto va por encima de las dos. */
+#axCapa.on{z-index:5}
+.pie.aviso{display:none;padding-top:var(--e-2)}
+#axCapa.modo-comparar .pie.aviso{display:block}
+#axCapa.modo-comparar #axCopiar,#axCapa.modo-comparar #axMover,
+#axCapa.modo-comparar #axPegar,#axCapa.modo-comparar #axBorrar,
+#axCapa.modo-comparar #axNueva{display:none}
+#axLista .item.casa{background:var(--info-nube);box-shadow:inset 0 0 0 2px var(--info-borde)}
+#axLista .item.casa .etq-liq{background:var(--superficie);color:var(--info-hondo)}
 #mtLista .rotulo.sep{padding:var(--e-2) var(--e-2) 2px}
 #mtLista .nodo{justify-content:flex-start}
 #mtLista .cuenta{margin-left:auto;font-style:normal;font-family:var(--cifras);
@@ -829,6 +893,7 @@ con el mismo código que correrá en el equipo.</p>
       <div class="lista" id="axLista"></div>
       <div class="ficha" id="axDetalle"></div>
     </div>
+    <div class="pie aviso"><span class="pista" id="axAviso"></span></div>
     <div class="pie destino">
       <span class="pista">Se guardará en</span>
       <code id="axDestino"></code>
@@ -847,7 +912,10 @@ con el mismo código que correrá en el equipo.</p>
         <span class="equis"></span></button>
     </div>
     <div id="mtCuerpo">
-      <div class="arbol" id="mtLista"></div>
+      <div class="columna-izq">
+        <div class="pestanas" id="mtPest"></div>
+        <div class="arbol" id="mtLista"></div>
+      </div>
       <div class="ficha" id="mtFicha"></div>
     </div>
   </div>

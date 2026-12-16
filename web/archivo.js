@@ -223,19 +223,22 @@ function selectorPintar(actual) {
     !q || o.v.toLowerCase().includes(q) || (o.sub || '').toLowerCase().includes(q));
   $('selBuscaTexto').textContent = selBusca || 'Buscar';
   $('selBuscaTexto').classList.toggle('vacio', !selBusca);
-  $('selLista').innerHTML = (vis.map(o =>
+  /* «Escribir otro» va PRIMERO. Al final obligaba a recorrer dieciséis
+   * entradas para llegar a él, justo a quien ya sabe que lo suyo no está en
+   * la lista. Arriba se ve sin desplazar y no estorba a quien sí va a
+   * elegir de la lista, porque lo suyo está en la línea siguiente. */
+  $('selLista').innerHTML = (selPermiteOtro
+    ? '<button class="item fila-sel otro" data-accion="selOtro">' +
+      '<div class="tx"><b>Escribir otro…</b>' +
+      '<span>Si no está en la lista, se añade</span></div></button>'
+    : '') + (vis.map(o =>
     `<button class="item fila-sel${o.v === actual ? ' sel' : ''}" data-accion="selElegir"` +
     ` data-v="${o.v}"><div class="tx"><b>${o.v}</b>` +
     (o.sub ? `<span>${o.sub}</span>` : '') + '</div>' +
     /* El recuento va en gris y a la derecha: dice cuántos ensayos hay ya con
      * ese material sin competir con el nombre. */
     (o.n ? `<em class="cuenta">${o.n}</em>` : '') + '</button>').join('') ||
-    '<div class="vacio-lista">Nada coincide. Usa «Escribir otro».</div>') +
-    (selPermiteOtro
-      ? '<button class="item fila-sel otro" data-accion="selOtro">' +
-        '<div class="tx"><b>Escribir otro…</b>' +
-        '<span>Si no está en la lista, se añade</span></div></button>'
-      : '');
+    '<div class="vacio-lista">Nada coincide. Usa «Escribir otro».</div>');
 }
 
 /* ------------------------------------------------------- guardar un ensayo */
@@ -345,6 +348,10 @@ function guardarConfirmar() {
     umPx: o.umPx, an: o.w, al: o.h,
     etiquetas: JSON.parse(JSON.stringify(gdEtiq)),
     resumen: res.slice(0, 3).map(([r, v]) => [r, v]),
+    /* El valor comparable, en número y no en texto. El resumen es para leer;
+     * esto es para contrastar con la base sin tener que volver a interpretar
+     * una cadena con grados y comas. */
+    valor: valorComparable(ens.clave, app.muestras),
     serie: serieDe(ens.clave, app.muestras),
     csv: hacerCsv(ens, app.muestras, meta, gdEtiq)
   };
@@ -358,6 +365,41 @@ function guardarConfirmar() {
     ? `Guardado en ${fs.vol[gdVol].nombre}${gdCarpeta ? ' · ' + gdCarpeta : ''} · ` +
       `${gdNombre}.csv · ${(reg.csv.length / 1024).toFixed(1)} kB`
     : 'No se pudo guardar: no queda espacio.', ok);
+}
+
+/* El número con el que un ensayo se compara contra la literatura. No es el
+ * mismo para los tres: el A y el B dan un ángulo sobre una superficie, que
+ * se contrasta con el intervalo típico de esa pareja líquido-superficie; el
+ * C da una tensión superficial, que se contrasta con el valor del líquido.
+ *
+ * Se toma el promedio del último quinto de los cuadros válidos, no el último
+ * cuadro: el último puede caer justo en un cuadro con ruido y no hay razón
+ * para fiarlo todo a él. */
+function valorComparable(clave, ms) {
+  const y = clave === 'C' ? m => m.gamma * 1000
+          : clave === 'B' ? m => m.thetaIzq
+          : m => m.theta;
+  const v = [];
+  for (const m of ms) {
+    if (!m.valido) continue;
+    let x; try { x = y(m); } catch (e) { continue; }
+    if (isFinite(x)) v.push(x);
+  }
+  if (!v.length) return null;
+  const cola = v.slice(Math.floor(v.length * 0.8));
+  const prom = cola.reduce((a, b) => a + b, 0) / cola.length;
+  return { n: +prom.toFixed(2), u: clave === 'C' ? 'mN/m' : '°' };
+}
+
+/* Para fichas guardadas antes de que existiera `valor`: se reconstruye de la
+ * serie, que sí llevan o se saca del CSV. */
+function valorDe(r) {
+  if (r.valor && r.valor.n != null) return r.valor;
+  const s = serieVista(r);
+  if (!s.length) return null;
+  const cola = s.slice(Math.floor(s.length * 0.8));
+  return { n: +(cola.reduce((a, b) => a + b, 0) / cola.length).toFixed(2),
+           u: r.ensayo === 'C' ? 'mN/m' : '°' };
 }
 
 /* La serie para la miniatura. Si el registro no la trae —lo guardó una
@@ -627,6 +669,128 @@ function axGuardarY(fn) {
   archivosPintar();
 }
 
+/* ---------------------------------------------- consulta de la base ------
+ * La base no sirve de nada si solo se ve al guardar, dentro de una lista
+ * desplegable. Aquí se puede leer entera, y —lo que de verdad la hace útil—
+ * contrastar los ensayos propios contra el valor de literatura.
+ *
+ * Esa comparación es el ejercicio: medir tres líquidos y ver dónde cae cada
+ * uno. Y cuando algo cae fuera, la pregunta correcta casi nunca es «¿falla
+ * el equipo?» sino «¿estaba la superficie como yo creía?».
+ */
+let mtEje = 'liquido', mtSel = null;
+
+function materialesAbrir(eje, nombre) {
+  mtEje = eje || 'liquido';
+  mtSel = nombre || (DB[mtEje][0] && DB[mtEje][0].n);
+  materialesPintar();
+  $('mtCapa').classList.add('on');
+}
+
+/* Todos los ensayos guardados que usan este material, en cualquier volumen y
+ * carpeta, con su valor comparable. */
+function ensayosCon(fs, eje, nombre) {
+  const o = [];
+  for (const v of Object.values(fs.vol))
+    for (const l of todasLasListas(v))
+      for (const r of l) {
+        if (r.ajeno) continue;
+        const e = r.etiquetas || {};
+        if (e[eje] !== nombre) continue;
+        const val = valorDe(r);
+        if (val) o.push({ r, val });
+      }
+  return o.sort((a, b) => (b.r.fecha || '').localeCompare(a.r.fecha || ''));
+}
+
+/* La barra que sitúa una medida dentro —o fuera— del intervalo de la base.
+ * Un número suelto no dice nada; el mismo número sobre su intervalo se lee
+ * de un vistazo. La escala se estira para que siempre quepa la medida,
+ * incluso cuando cae muy lejos. */
+function barraRef(valor, lo, hi, unidad) {
+  const m = Math.max((hi - lo) * 0.6, 4);
+  const min = Math.min(lo - m, valor - m * 0.4), max = Math.max(hi + m, valor + m * 0.4);
+  const px = x => ((x - min) / (max - min) * 100).toFixed(1);
+  const dentro = valor >= lo && valor <= hi;
+  return `<div class="barra-ref${dentro ? ' dentro' : ' fuera'}">` +
+    `<div class="banda" style="left:${px(lo)}%;width:${(px(hi) - px(lo)).toFixed(1)}%"></div>` +
+    `<div class="aguja-ref" style="left:${px(valor)}%"></div></div>` +
+    `<div class="pie-ref"><span>${dec(lo, 0)}${unidad}</span>` +
+    `<b>${dentro ? 'dentro del intervalo' : 'fuera del intervalo'}</b>` +
+    `<span>${dec(hi, 0)}${unidad}</span></div>`;
+}
+
+function materialesPintar() {
+  const fs = fsLeer();
+  const cuentas = {};
+  for (const eje of ['liquido', 'superficie'])
+    for (const m of DB[eje]) cuentas[eje + '|' + m.n] = ensayosCon(fs, eje, m.n).length;
+
+  const grupo = (eje, titulo) =>
+    `<div class="rotulo sep">${titulo}</div>` + DB[eje].map(m =>
+      `<button class="nodo${mtEje === eje && mtSel === m.n ? ' sel' : ''}"` +
+      ` data-accion="mtIr" data-e="${eje}" data-n="${m.n}"><span>${m.n}</span>` +
+      (cuentas[eje + '|' + m.n] ? `<em class="cuenta">${cuentas[eje + '|' + m.n]}</em>` : '') +
+      '</button>').join('');
+  $('mtLista').innerHTML = grupo('liquido', 'Líquidos') + grupo('superficie', 'Superficies');
+
+  const m = buscarMaterial(mtEje, mtSel);
+  if (!m) { $('mtFicha').innerHTML = ''; return; }
+  const mios = ensayosCon(fs, mtEje, mtSel);
+
+  /* El recuadro de datos, al estilo de una ficha de enciclopedia: lo que se
+   * consulta de un vistazo, separado de la explicación. */
+  const caja = '<div class="caja-datos">' +
+    `<div><span>Fórmula</span><b>${m.f}</b></div>` +
+    (m.gamma != null
+      ? `<div><span>Tensión superficial</span><b>${dec(m.gamma, 1)} mN/m</b></div>` +
+        `<div><span>Intervalo de literatura</span><b>${dec(m.rango[0], 1)}–${dec(m.rango[1], 1)}</b></div>` +
+        '<div><span>Temperatura</span><b>20 °C</b></div>'
+      : `<div><span>Energía superficial</span><b>${m.energia}</b></div>`) +
+    `<div><span>Ensayos tuyos</span><b>${mios.length}</b></div></div>`;
+
+  let tabla = '';
+  if (m.sobre) {
+    tabla = '<h5>Ángulo de contacto típico</h5><table class="tabla-ref"><tbody>' +
+      Object.entries(m.sobre).map(([sup, [a, b]]) =>
+        `<tr><td>${sup}</td><td><b>${a}–${b}°</b></td></tr>`).join('') +
+      '</tbody></table>';
+  } else {
+    const conEste = LIQUIDOS.filter(l => l.sobre && l.sobre[m.n]);
+    if (conEste.length)
+      tabla = '<h5>Ángulo de contacto típico sobre esta superficie</h5>' +
+        '<table class="tabla-ref"><tbody>' + conEste.map(l =>
+          `<tr><td>${l.n}</td><td><b>${l.sobre[m.n][0]}–${l.sobre[m.n][1]}°</b></td></tr>`).join('') +
+        '</tbody></table>';
+  }
+
+  /* La comparación. Para cada ensayo propio se busca el intervalo que le
+   * corresponde: si el ensayo es C, el de la tensión del líquido; si no, el
+   * de la pareja líquido-superficie, que hace falta conocer las dos. */
+  let comp = '<h5>Tus ensayos frente a la base</h5>';
+  if (!mios.length) {
+    comp += '<p class="pista">Todavía no has guardado ningún ensayo con este ' +
+      'material. En cuanto guardes uno, aparecerá aquí junto al valor de literatura.</p>';
+  } else {
+    comp += mios.map(({ r, val }) => {
+      const e = r.etiquetas || {};
+      const ref = r.ensayo === 'C'
+        ? (buscarMaterial('liquido', e.liquido) || {}).rango
+        : referencia(e.liquido, e.superficie);
+      const cab = `<div class="cab-comp"><b>${r.nombre}</b>` +
+        `<span>${r.ensayo} · ${e.liquido || '—'} sobre ${e.superficie || '—'}</span></div>`;
+      const med = `<div class="medido"><b>${dec(val.n, 2)}</b><span>${val.u} medido</span></div>`;
+      return '<div class="comp">' + cab + med +
+        (ref ? barraRef(val.n, ref[0], ref[1], val.u)
+             : '<p class="pista">La base no tiene valor de referencia para esa ' +
+               'pareja, así que no hay con qué contrastarlo.</p>') + '</div>';
+    }).join('');
+  }
+
+  $('mtFicha').innerHTML = `<h4>${m.n}</h4>` + caja +
+    `<p class="desc">${m.d}</p>` + tabla + comp;
+}
+
 /* ------------------------------------------------------------- acciones */
 Object.assign(ACCIONES, {
   finGuardar: guardarAbrir,
@@ -683,6 +847,9 @@ Object.assign(ACCIONES, {
   },
 
   barArchivos: archivosAbrir,
+  barMateriales: () => materialesAbrir('liquido', null),
+  mtCerrar: () => $('mtCapa').classList.remove('on'),
+  mtIr: b => { mtEje = b.dataset.e; mtSel = b.dataset.n; materialesPintar(); },
   axCerrar: () => $('axCapa').classList.remove('on'),
   axIr: b => { axVol = b.dataset.v; axCar = b.dataset.c || null; axSel = null; archivosPintar(); },
   /* Volver a tocar el archivo elegido lo deselecciona y encoge la ficha. Es

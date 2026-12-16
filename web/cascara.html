@@ -439,7 +439,9 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 #gdCapa .gdcuerpo{gap:var(--e-2)}
 #gdCapa .fila-ruta code{padding:8px var(--e-3)}
 #gdRef{margin:0;min-height:1.2em}
-#gdCapa .campo{padding:var(--e-1) var(--e-3)}
+/* Los desplegables llegaban casi al borde de su cajetin y se veia
+   apretado: un poco mas de aire a los lados y abajo. */
+#gdCapa .campo{padding:var(--e-2) var(--e-3) calc(var(--e-2) + 2px)}
 #gdCapa .campo .rotulo{font-size:calc(var(--t-xs) * .92);margin-bottom:2px}
 #gdCapa .nombre{min-height:calc(var(--toque-min) * .84)}
 #gdCapa .chip{min-height:calc(var(--toque-min) * .68)}
@@ -517,11 +519,58 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 .desplegable{justify-content:space-between}
 .flecha-abajo{width:0;height:0;flex:none;border:5px solid transparent;
   border-top:6px solid var(--tinta-tenue);margin-top:3px}
-#selLista .item.otro{border-top:1px solid var(--linea);border-radius:0;margin-top:4px}
+#selLista .item.otro{margin-bottom:var(--e-2);box-shadow:inset 0 0 0 2px var(--nube)}
+#selLista .item.otro .tx b{color:var(--acento-hondo)}
 #selLista .cuenta{font-style:normal;font-family:var(--cifras);font-size:var(--t-xs);
   color:var(--tinta-tenue);margin-left:auto;padding-left:var(--e-2)}
 #selLista .item{display:flex;align-items:center}
 #selCapa .lista{flex:1;min-height:0;overflow-y:auto}
+/* ---- consulta de la base de materiales ---- */
+#mtCuerpo{flex:1;min-height:0;display:grid;grid-template-columns:28% 1fr;gap:var(--e-3)}
+#mtLista .rotulo.sep{padding:var(--e-2) var(--e-2) 2px}
+#mtLista .nodo{justify-content:flex-start}
+#mtLista .cuenta{margin-left:auto;font-style:normal;font-family:var(--cifras);
+  font-size:var(--t-xs);color:var(--tinta-tenue)}
+#mtLista .nodo.sel .cuenta{color:var(--info-hondo)}
+#mtFicha h4{font-size:var(--t-l);font-weight:var(--w-medio);margin-bottom:var(--e-2)}
+#mtFicha h5{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;
+  color:var(--tinta-tenue);margin:var(--e-3) 0 6px;font-weight:var(--w-medio)}
+#mtFicha .desc{font-size:var(--t-s);line-height:1.55;margin:0;color:var(--tinta-suave)}
+/* La caja de datos, al estilo de una ficha de enciclopedia: flota a la
+   derecha para que el texto la rodee, como en el sitio del que viene la
+   idea, y se consulta sin leer el parrafo. */
+.caja-datos{float:right;width:46%;margin:0 0 var(--e-2) var(--e-3);
+  background:var(--campo);border-radius:var(--r-m);padding:var(--e-2) var(--e-3)}
+.caja-datos div{display:flex;justify-content:space-between;gap:var(--e-2);
+  padding:3px 0;font-size:var(--t-xs);align-items:baseline}
+.caja-datos div+div{border-top:1px solid var(--linea)}
+.caja-datos span{color:var(--tinta-tenue)}
+.caja-datos b{font-family:var(--cifras);text-align:right}
+.tabla-ref{width:100%;border-collapse:collapse;font-size:var(--t-s);clear:both}
+.tabla-ref td{padding:4px 0;border-bottom:1px solid var(--linea)}
+.tabla-ref td:last-child{text-align:right;font-family:var(--cifras)}
+.comp{background:var(--campo);border-radius:var(--r-m);padding:var(--e-2) var(--e-3);
+  margin-bottom:var(--e-2)}
+.cab-comp{display:flex;flex-direction:column;font-size:var(--t-xs)}
+.cab-comp b{font-size:var(--t-s)}
+.cab-comp span{color:var(--tinta-tenue)}
+.medido{display:flex;align-items:baseline;gap:6px;margin:4px 0 6px}
+.medido b{font-family:var(--cifras);font-size:var(--t-m);font-weight:var(--w-cifra)}
+.medido span{font-size:var(--t-xs);color:var(--tinta-tenue)}
+/* La barra: la banda es el intervalo de literatura y la aguja la medida.
+   Verde si cae dentro, ambar si no, y «fuera» NO es rojo a proposito: casi
+   siempre significa que la superficie no estaba como se creia, no que el
+   equipo falle. */
+.barra-ref{position:relative;height:12px;border-radius:999px;background:var(--nube)}
+.barra-ref .banda{position:absolute;top:0;bottom:0;border-radius:999px;
+  background:var(--ok-nube);box-shadow:inset 0 0 0 1.5px var(--ok)}
+.barra-ref.fuera .banda{background:var(--pendiente-nube);box-shadow:inset 0 0 0 1.5px var(--pendiente)}
+.barra-ref .aguja-ref{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;
+  border-radius:2px;background:var(--tinta)}
+.pie-ref{display:flex;justify-content:space-between;gap:var(--e-2);margin-top:3px;
+  font-size:calc(var(--t-xs) * .92);color:var(--tinta-tenue);font-family:var(--cifras)}
+.pie-ref b{font-family:var(--letra);color:var(--ok-hondo)}
+.barra-ref.fuera+.pie-ref b{color:var(--pendiente-hondo)}
 /* Panel de filtro: ordenar a la izquierda y las etiquetas en grupos, con
    casilla, porque una etiqueta marcada tiene que verse marcada sin tener
    que comparar colores entre fichas. */
@@ -602,6 +651,10 @@ con el mismo código que correrá en el equipo.</p>
     <h2 id="barTitulo">Goniómetro de ángulo de contacto<small id="barSub">listo</small></h2>
     <div class="crece"></div>
     <span id="barEstado"></span>
+    <button class="btn secundario icono" id="barMateriales" data-accion="barMateriales"
+      aria-label="Líquidos y superficies"><svg viewBox="0 0 24 24">
+      <path d="M10 3.5v5.2L5.2 17.4A2 2 0 0 0 7 20.5h10a2 2 0 0 0 1.8-3.1L14 8.7V3.5"/>
+      <path d="M8.8 3.5h6.4"/><path d="M7.6 14.2h8.8"/></svg></button>
     <button class="btn secundario icono" id="barArchivos" data-accion="barArchivos" aria-label="Ensayos guardados"><svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v6.5A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg></button>
     <button class="btn secundario icono" id="barAyuda" aria-label="Ayuda">?</button>
   </div>
@@ -754,6 +807,20 @@ con el mismo código que correrá en el equipo.</p>
   </div>
 
   <!-- ------------------------------------------------------------ VER CSV -->
+  <div class="capa" id="mtCapa">
+    <div class="cab">
+      <h3>Líquidos y superficies</h3>
+      <span class="pista">Valores de referencia y tus ensayos frente a ellos</span>
+      <div class="crece"></div>
+      <button class="btn secundario icono" data-accion="mtCerrar" aria-label="Cerrar">
+        <span class="equis"></span></button>
+    </div>
+    <div id="mtCuerpo">
+      <div class="arbol" id="mtLista"></div>
+      <div class="ficha" id="mtFicha"></div>
+    </div>
+  </div>
+
   <div class="capa" id="selCapa">
     <div class="cab">
       <h3 id="selTitulo"></h3>

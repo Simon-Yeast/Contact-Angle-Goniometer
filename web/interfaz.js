@@ -11,13 +11,30 @@
 const AW = 154.21, AH = 85.92, DW = 1024, DH = 600;
 const CW = 85.60, CH = 53.98;          /* tarjeta ISO 7810 ID-1 */
 
+/* Tablets frecuentes, con su resolución nativa y su densidad. Sirven para
+ * dos cosas: reconocer el dispositivo por el tamaño de pantalla que declara
+ * el navegador, y ofrecerlo en la lista si no se reconoce solo.
+ *
+ * La detección automática es una comodidad, no una garantía: el navegador
+ * informa de píxeles lógicos y el zoom los altera, así que el deslizador y
+ * la tarjeta bancaria siguen siendo la referencia buena. */
 const PERFILES = [
-  { id: 'tabs11',  n: 'Galaxy Tab S11 (11″)',         w: 2560, h: 1600, ppi: 274 },
-  { id: 'tabs11u', n: 'Galaxy Tab S11 Ultra (14,6″)', w: 2960, h: 1848, ppi: 239 },
-  { id: 'tabs10',  n: 'Galaxy Tab S10+ (12,4″)',      w: 2800, h: 1752, ppi: 266 },
-  { id: 'ipada',   n: 'iPad Air 11″',                 w: 2360, h: 1640, ppi: 264 },
-  { id: 'ipadp13', n: 'iPad Pro 13″',                 w: 2752, h: 2064, ppi: 264 },
-  { id: 'gen',     n: 'Otro — calibrar con tarjeta',  w: 0,    h: 0,    ppi: 0 }
+  { id: 'tabs11',  n: 'Galaxy Tab S11 (11″)',          w: 2560, h: 1600, ppi: 274 },
+  { id: 'tabs11u', n: 'Galaxy Tab S11 Ultra (14,6″)',  w: 2960, h: 1848, ppi: 239 },
+  { id: 'tabs10p', n: 'Galaxy Tab S10+ (12,4″)',       w: 2800, h: 1752, ppi: 266 },
+  { id: 'tabs9',   n: 'Galaxy Tab S9 (11″)',           w: 2560, h: 1600, ppi: 274 },
+  { id: 'taba9p',  n: 'Galaxy Tab A9+ (11″)',          w: 1920, h: 1200, ppi: 206 },
+  { id: 'lenp12',  n: 'Lenovo Tab P12 (12,7″)',        w: 2944, h: 1840, ppi: 275 },
+  { id: 'lenp11',  n: 'Lenovo Tab P11 2.ª gen (11,5″)', w: 2000, h: 1200, ppi: 206 },
+  { id: 'lenm11',  n: 'Lenovo Tab M11 (11″)',          w: 1920, h: 1200, ppi: 206 },
+  { id: 'ipad10',  n: 'iPad 10.ª gen (10,9″)',         w: 2360, h: 1640, ppi: 264 },
+  { id: 'ipada11', n: 'iPad Air 11″',                  w: 2360, h: 1640, ppi: 264 },
+  { id: 'ipada13', n: 'iPad Air 13″',                  w: 2732, h: 2048, ppi: 264 },
+  { id: 'ipadp11', n: 'iPad Pro 11″',                  w: 2420, h: 1668, ppi: 264 },
+  { id: 'ipadp13', n: 'iPad Pro 13″',                  w: 2752, h: 2064, ppi: 264 },
+  { id: 'ipadmini', n: 'iPad mini (8,3″)',             w: 2266, h: 1488, ppi: 326 },
+  { id: 'xiaopad6', n: 'Xiaomi Pad 6 (11″)',           w: 2880, h: 1800, ppi: 309 },
+  { id: 'gen',     n: 'Otro — ajustar con la tarjeta', w: 0,    h: 0,    ppi: 0 }
 ];
 
 let mmpx = 3.7795, disposit = null;
@@ -79,12 +96,11 @@ function pintarAuto() {
   const a = $('auto');
   if (disposit && disposit.ppi) {
     a.innerHTML = `<div class="aviso-ok"><span class="marca ok" style="width:24px;height:24px;` +
-      `font-size:12px"><span class="palomita"></span></span><span>Calibrado para <b>` +
-      `${disposit.n}</b>, ${disposit.ppi} ppi. No hace falta la tarjeta.</span></div>`;
+      `font-size:12px"><span class="palomita"></span></span><span>Escala fijada para ` +
+      `<b>${disposit.n}</b>, ${disposit.ppi} ppi.</span></div>`;
   } else {
-    a.innerHTML = `<div class="fila"><span style="color:var(--tinta-suave);flex:1;min-width:220px">` +
-      `No reconocí este dispositivo, así que la escala es aproximada.</span>` +
-      `<button class="btn" id="soytab">Soy una Galaxy Tab S11</button></div>`;
+    a.innerHTML = '<div class="aviso-pendiente"><span>Pantalla no reconocida: la escala ' +
+      'es aproximada. Elige el dispositivo en la lista, o ajústala con una tarjeta.</span></div>';
   }
 }
 function guardar() {
@@ -825,10 +841,6 @@ const ACCIONES = {
     $('vel1').className = 'btn' + (app.paso === 1 ? '' : ' secundario');
     $('vel3').className = 'btn' + (app.paso === 3 ? '' : ' secundario');
   },
-  soytab: () => {
-    disposit = PERFILES[0]; mmpx = mmpxDe(disposit); $('disp').value = disposit.id;
-    guardar(); pintarAuto(); aplicarEscala();
-  }
 };
 
 /* =================================================== tabla de precisión */
@@ -917,10 +929,14 @@ function iniciar() {
     if (disposit && disposit.ppi) mmpx = mmpxDe(disposit);
     guardar(); pintarAuto(); aplicarEscala();
   });
+  /* Mover el deslizador deja la escala en manual, así que el selector y el
+   * aviso tienen que decirlo. Antes seguían mostrando el dispositivo
+   * anterior mientras la escala ya era otra: funcionaba, pero mentía. */
   $('cal').addEventListener('input', () => {
     mmpx = parseFloat($('cal').value);
     disposit = PERFILES[PERFILES.length - 1];
-    guardar(); aplicarEscala();
+    sel.value = 'gen';
+    guardar(); pintarAuto(); aplicarEscala();
   });
   addEventListener('resize', aplicarEscala);
 
@@ -937,12 +953,6 @@ function iniciar() {
     el.dataset.accion = a;
     for (const k in d) el.dataset[k] = d[k];
   }
-  /* el botón de «soy una Tab S11» se crea después, así que se marca al vuelo */
-  new MutationObserver(() => {
-    const b = $('soytab');
-    if (b && !b.dataset.accion) b.dataset.accion = 'soytab';
-  }).observe($('auto'), { childList: true, subtree: true });
-
   montarPulsacion();
   aplicarEscala();
   notaOptica();

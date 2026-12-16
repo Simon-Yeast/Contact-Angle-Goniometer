@@ -68,6 +68,9 @@ anotado como P-06.
   enlace y por qué cada pieza es esa y no otra.
 - [`docs/porte-pi.md`](docs/porte-pi.md): **guion para la primera sesión con
   el Raspberry delante.** Qué medir primero y en qué orden.
+- [`docs/estado-del-arte.md`](docs/estado-del-arte.md): qué hacen los
+  programas libres que ya resuelven esto, qué conjuntos de imágenes hay, y
+  si hace falta aprendizaje automático.
 - [`docs/auditoria.md`](docs/auditoria.md): auditoría del código y de los
   documentos, con lo verificado y lo que falta.
 - [`docs/pendientes.md`](docs/pendientes.md): lo que **no se puede

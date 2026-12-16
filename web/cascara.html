@@ -447,7 +447,10 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
    administrar, donde se lee de cerca. */
 #axCapa .cab h3{font-size:var(--t-m)}
 #axCapa .cab .btn.icono{width:calc(var(--toque-min) * .86);height:calc(var(--toque-min) * .86)}
-#axCapa .axbarra{padding:var(--e-1) 0;gap:6px}
+/* Aire entre la barra y el contenido: pegados, los botones parecian parte
+   de las tarjetas de abajo. */
+#axCapa .axbarra{padding:var(--e-1) 0 0;gap:6px;margin-bottom:var(--e-3)}
+#axCapa .panel-filtro.on{margin-bottom:var(--e-3)}
 #axCapa .axbarra .btn.icono.chico{width:calc(var(--toque-min) * .88);
   height:calc(var(--toque-min) * .88)}
 #axCapa .axbarra .buscar{flex:0 0 24%;min-height:calc(var(--toque-min) * .88)}
@@ -481,28 +484,42 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 #ayTexto p{margin:0 0 var(--e-1)}
 #ayPie{display:flex;align-items:center;gap:var(--e-4)}
 #ayCuenta{font-size:var(--t-s);color:var(--tinta-suave)}
+.lede{font-size:1.05em;color:var(--tinta-suave);max-width:70ch}
+.rotulo-bloque{font-size:var(--t-s);text-transform:uppercase;letter-spacing:.07em;
+  color:var(--tinta-tenue);font-weight:var(--w-medio);margin:0 0 8px}
+.aviso-pendiente{display:flex;gap:10px;align-items:center;background:var(--pendiente-nube);
+  color:var(--pendiente-hondo);border-radius:var(--r-m);padding:11px 14px;font-size:var(--t-s)}
+#manual{margin-top:10px}
+#manual summary{cursor:pointer;color:var(--acento-hondo);font-size:var(--t-s);
+  min-height:40px;display:flex;align-items:center}
 </style>
 </head>
 <body>
 <main class="hoja">
 
-<h1>El goniómetro funcionando, sin internet</h1>
-<p>Un solo archivo. La física, la cámara y la medición corren aquí dentro: el
-integrador de Young&ndash;Laplace, el dibujo de la gota con el desenfoque y el
-ruido del sensor, la detección del borde a nivel de subpíxel y el ajuste del
-círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
+<h1>Goniómetro de ángulo de contacto · interfaz del instrumento</h1>
+<p class="lede">Trabajo de investigación, Universidad EIA. Esta página contiene la
+interfaz táctil del instrumento, funcionando, y el motor de física y visión que la
+alimenta: el integrador de Young&ndash;Laplace, la cámara sintética con su desenfoque
+y su ruido, la detección del borde a nivel de subpíxel y el ajuste del perfil. Es un
+solo archivo y no necesita internet ni servidor.</p>
 
 <section class="bloque" style="margin-top:20px">
+  <h3 class="rotulo-bloque">1 · Ajusta la escala de tu pantalla</h3>
+  <p class="nota">La interfaz está dimensionada en milímetros para el panel real del
+  equipo, de 7 pulgadas y 1024&nbsp;&times;&nbsp;600&nbsp;px. Para que se vea a su
+  tamaño físico, esta página necesita saber la densidad de tu pantalla.</p>
   <div id="auto"></div>
+  <div class="fila" style="margin-top:10px">
+    <select id="disp" style="font:inherit;font-family:var(--letra);padding:11px;min-height:48px;
+      border-radius:12px;border:1.5px solid var(--nube);background:var(--superficie);
+      color:var(--tinta);flex:1;min-width:240px"></select>
+  </div>
   <details id="manual">
-    <summary>Calibrar a mano, o usar otro dispositivo</summary>
-    <div class="fila" style="margin:4px 0 0">
-      <select id="disp" style="font:inherit;font-family:var(--letra);padding:11px;min-height:48px;
-        border-radius:12px;border:1.5px solid var(--nube);background:var(--superficie);
-        color:var(--tinta);flex:1;min-width:220px"></select>
-    </div>
-    <p class="nota">O apoya una <b>tarjeta bancaria</b> sobre el vidrio y ajusta hasta
-    que el recuadro coincida. Todas miden 85,60 &times; 53,98&nbsp;mm (ISO&nbsp;7810 ID-1).</p>
+    <summary>Ajustar a mano con una tarjeta</summary>
+    <p class="nota">Apoya una <b>tarjeta bancaria</b> sobre el vidrio y mueve el
+    deslizador hasta que el recuadro coincida con ella. Todas miden
+    85,60&nbsp;&times;&nbsp;53,98&nbsp;mm por la norma ISO&nbsp;7810 ID-1.</p>
     <div class="fila"><input type="range" id="cal" min="1.6" max="16" step="0.005"
       style="flex:1;min-width:180px;accent-color:var(--acento);height:48px"></div>
     <div class="scroll">
@@ -513,20 +530,13 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
   </details>
 </section>
 
-<section class="bloque">
-  <div class="fila">
-    <span style="color:var(--tinta-tenue);font-size:14px">Escala</span>
-    <button class="btn" id="opUsb">1080p · 5,21 µm/px</button>
-    <button class="btn secundario" id="opBaja">640 px · 15,6 µm/px</button>
-    <span style="color:var(--tinta-tenue);font-size:14px;margin-left:18px">Memoria USB</span>
-    <button class="btn secundario" id="axUsbConectar">Conectar</button>
-    <button class="btn secundario" id="axUsbQuitar">Expulsar</button>
-    <span style="color:var(--tinta-tenue);font-size:14px;margin-left:8px">Velocidad</span>
-    <button class="btn secundario" id="vel1">1&times;</button>
-    <button class="btn secundario" id="vel3">3&times;</button>
-  </div>
-  <p class="nota" id="notaOptica"></p>
-</section>
+<h3 class="rotulo-bloque" style="margin-top:28px">2 · La interfaz</h3>
+<p class="nota" style="margin-bottom:12px">Tres ensayos: <b>A</b> ángulos de avance y
+retroceso con su histéresis, <b>B</b> ángulo de deslizamiento inclinando la platina, y
+<b>C</b> tensión superficial por gota pendiente. Toca una tarjeta para empezar. Los
+números que aparecen no están escritos: se miden sobre la imagen que genera el motor,
+con el mismo código que correrá en el equipo.</p>
+
 
 <div class="marco" id="marco"><div id="envoltura"><div id="pantalla">
 
@@ -719,6 +729,24 @@ círculo. Guárdalo y ábrelo con el avión encendido: funciona igual.</p>
   </div>
 
 </div></div></div>
+
+<h3 class="rotulo-bloque" style="margin-top:28px">3 · Mandos del banco</h3>
+<p class="nota">Estos mandos no existen en el equipo: están aquí para poder ver cómo
+responde la interfaz en condiciones distintas.</p>
+<section class="bloque">
+  <div class="fila">
+    <span style="color:var(--tinta-tenue);font-size:14px">Escala de la cámara</span>
+    <button class="btn" id="opUsb">1080p · 5,21 µm/px</button>
+    <button class="btn secundario" id="opBaja">640 px · 15,6 µm/px</button>
+    <span style="color:var(--tinta-tenue);font-size:14px;margin-left:18px">Memoria USB</span>
+    <button class="btn secundario" id="axUsbConectar">Conectar</button>
+    <button class="btn secundario" id="axUsbQuitar">Expulsar</button>
+    <span style="color:var(--tinta-tenue);font-size:14px;margin-left:8px">Velocidad</span>
+    <button class="btn secundario" id="vel1">1&times;</button>
+    <button class="btn secundario" id="vel3">3&times;</button>
+  </div>
+  <p class="nota" id="notaOptica"></p>
+</section>
 
 <h2>Qué se toca y qué no</h2>
 <p>Una sola regla: <b>lo que tiene relleno y canto se toca; lo que no, es un dato</b>.

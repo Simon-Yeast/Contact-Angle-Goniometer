@@ -433,6 +433,7 @@ function ajustarCirculo(pts, idx) {
 }
 
 const FRANJA = 0.38;
+const RMS_MAXIMO_PX = 0.5;
 const ALTO_MINIMO_PX = 45;
 
 function medir(im, umPx, yBase, franja) {
@@ -500,6 +501,18 @@ function medir(im, umPx, yBase, franja) {
                   rms: Math.sqrt(rms / idx.length), n: idx.length };
   }
   const k = umPx / 1000;
+  /* El residuo decide. Se calculaba y se mostraba desde el principio, pero
+   * no invalidaba nada, así que un ajuste absurdo salía marcado como bueno.
+   * Medido sobre 180 casos: los ajustes correctos no pasan de 0,129 px y los
+   * erróneos tienen mediana 18,91. A 0,5 px atrapa 53 de 59 fallos sin
+   * rechazar ninguno bueno, y el peor error que se cuela baja de 47° a
+   * 1,12°. Mismo umbral que en medicion.py: si divergen, divergen las dos
+   * implementaciones (P-06). */
+  const rmsMedio = 0.5 * (res.izq.rms + res.der.rms);
+  if (rmsMedio > RMS_MAXIMO_PX)
+    return { valido: false, pts, yBase, altoPx: alto, rms: rmsMedio,
+             motivo: 'el perfil no se ajusta a un círculo (residuo ' +
+                     rmsMedio.toFixed(2) + ' px, máximo ' + RMS_MAXIMO_PX + ')' };
   return { valido: true, motivo: '', pts, yBase, altoPx: alto,
            modo: modos.izq === modos.der ? modos.izq : modos.izq + '/' + modos.der,
            thetaIzq: res.izq.theta, thetaDer: res.der.theta,

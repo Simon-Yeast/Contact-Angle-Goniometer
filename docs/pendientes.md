@@ -177,6 +177,20 @@ promedio de N cuadros no bajaba nada, porque no había nada que promediar.
 `test_el_perfil_se_cae_con_ciertos_ruidos` falla a propósito con el
 diagnóstico escrito. El día que se arregle, pasarán solas.
 
+**Red de seguridad, ya puesta.** El residuo del ajuste ahora invalida la
+medición por encima de 0,5 px. No arregla la causa, pero convierte un número
+falso en un «no puedo medir esto»: atrapa 53 de 59 fallos sin rechazar
+ninguna medición buena, y el peor error que se cuela baja de 47° a 1,12°.
+
+**Pista fuerte para arreglarlo.** El mismo barrido en el motor de JavaScript
+da 0,48° y mide 10 de 10 con ruido independiente: **el fallo es solo del
+Python.** El JavaScript calcula dos barridos, por columnas y por filas, y se
+queda con el que más puntos consigue en la franja; el Python hace una sola
+extracción. Portar esa selección es el camino corto, pero antes hay que
+sacar el contorno conectado y cortarlo por la línea base, porque el intento
+anterior se revirtió justo por el tramo basal horizontal. Ver
+[`estado-del-arte.md`](estado-del-arte.md) §2.
+
 **Qué bloquea.** Medir sobre PTFE, que es toda la estrategia de desarrollo
 mientras no se mida la escala (P-01): PTFE da 90–110°, que es justo el rango
 roto. Es lo primero que hay que arreglar en código.

@@ -249,6 +249,27 @@ def _ajustar_circulo(xs: np.ndarray, ys: np.ndarray):
 # sirve sobre PTFE, donde la gota mide 96 px, y no sobre vidrio, donde mide 24.
 ALTO_MINIMO_PX = 45.0
 
+# Residuo máximo admisible del ajuste, en píxeles.
+#
+# El residuo se calculaba y se informaba desde el principio, pero no decidía
+# nada: una medición con un ajuste absurdo salía marcada como válida. Así es
+# como un error de 47° llegó a presentarse como un número bueno.
+#
+# El umbral sale de medir, no de elegirlo a ojo. Sobre 180 casos (dos
+# ópticas, diez ángulos, tres volúmenes, tres sorteos de ruido):
+#
+#   ajustes correctos  ->  residuo máximo 0,129 px, mediana 0,051
+#   ajustes erróneos   ->  mediana 18,91 px
+#
+# A 0,5 px hay casi cuatro veces de margen sobre el peor ajuste bueno, y
+# atrapa 53 de los 59 casos malos sin rechazar ni uno bueno. El peor error
+# que se sigue colando baja de ~47° a 1,12°: deja de ser un peligro y pasa a
+# ser un problema de calidad.
+#
+# No sustituye a arreglar la extracción del perfil (P-05). Es la red debajo:
+# que el equipo diga «no puedo medir esto» en vez de dar un número falso.
+RMS_MAXIMO_PX = 0.5
+
 # Fracción inferior del perfil que entra en el ajuste. El valor sale de medir
 # contra verdad de referencia, no de la geometría pura: es un compromiso entre
 # el sesgo de la gravedad, que crece si se ajusta más perfil, y el ruido, que
@@ -357,13 +378,19 @@ def medir(img: np.ndarray, um_por_px: float, y_base: float | None = None,
         residuos.append(float(np.sqrt(np.mean(d * d))))
 
     k = um_por_px / 1000.0
-    motivo = ("" if alto >= ALTO_MINIMO_PX else
-              f"gota de solo {alto:.0f} px de alto (mínimo {ALTO_MINIMO_PX:.0f}): "
-              f"el ángulo no es defendible con esta óptica")
+    rms = float(np.mean(residuos))
+    if alto < ALTO_MINIMO_PX:
+        motivo = (f"gota de solo {alto:.0f} px de alto (mínimo {ALTO_MINIMO_PX:.0f}): "
+                  f"el ángulo no es defendible con esta óptica")
+    elif rms > RMS_MAXIMO_PX:
+        motivo = (f"el perfil no se ajusta a un círculo (residuo {rms:.2f} px, "
+                  f"máximo {RMS_MAXIMO_PX}): la medición no es de fiar")
+    else:
+        motivo = ""
     return Medicion(
         theta_izq=res["izq"][0], theta_der=res["der"][0],
         base_mm=(res["der"][1] - res["izq"][1]) * k,
         alto_mm=alto * k, linea_base_px=y_base,
         x_izq_px=res["izq"][1], x_der_px=res["der"][1],
-        perfil=perfil, rms_px=float(np.mean(residuos)), n_puntos=len(perfil),
+        perfil=perfil, rms_px=rms, n_puntos=len(perfil),
         valido=not motivo, motivo=motivo)

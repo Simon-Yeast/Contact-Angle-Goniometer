@@ -295,6 +295,29 @@ function guardarConfirmar() {
     : 'No se pudo guardar: no queda espacio.', ok);
 }
 
+/* La serie para la miniatura. Si el registro no la trae —lo guardó una
+ * versión anterior— se reconstruye del CSV, que sí está entero dentro del
+ * propio archivo. Es la ventaja de haber metido los datos en el archivo y no
+ * en una base aparte: un ensayo viejo no se queda sin vista previa. */
+function serieVista(r) {
+  if (r.serie && r.serie.length) return r.serie;
+  if (!r.csv) return [];
+  const col = { A: 'theta_medio_deg', B: 'theta_avance_deg', C: 'gamma_mNm' }[r.ensayo];
+  const L = r.csv.split('\n').filter(x => x && x[0] !== '#');
+  if (L.length < 3) return [];
+  const j = L[0].split(',').indexOf(col);
+  if (j < 0) return [];
+  const v = [];
+  for (let i = 1; i < L.length; i++) {
+    const t = parseFloat(L[i].split(',')[j]);
+    if (isFinite(t)) v.push(t);
+  }
+  if (v.length < 2) return [];
+  const paso = Math.max(1, Math.floor(v.length / 100)), o = [];
+  for (let i = 0; i < v.length; i += paso) o.push(v[i]);
+  return o;
+}
+
 /* Una serie reducida para la miniatura del explorador. Guardar los cientos
  * de cuadros enteros multiplicaría por veinte el tamaño del registro y la
  * miniatura no los distingue: con cien puntos la forma es la misma. */
@@ -448,7 +471,7 @@ function axPanel(x) {
   d.innerHTML =
     `<h4>${r.nombre}</h4>` +
     `<p class="pista">Ensayo ${r.ensayo} · ${r.fecha} · ${r.cuadros} cuadros</p>` +
-    (r.serie && r.serie.length ? mini(r.serie, r.ensayo) : '') +
+    mini(serieVista(r), r.ensayo) +
     r.resumen.map(([e, v]) => `<div class="dato"><b>${v}</b><span>${griego(e)}</span></div>`).join('') +
     '<div class="etiquetas">' +
     EJES.map(([k, rot]) =>
@@ -467,6 +490,7 @@ function axPanel(x) {
  * aporta es la FORMA — si el ensayo A tiene su meseta, bajada y meseta, o si
  * el ángulo venía derivando desde el principio. */
 function mini(v, clave) {
+  if (!v || v.length < 2) return '<p class="pista">Sin curva guardada.</p>';
   const W = 230, H = 54, p = 3;
   const mn = Math.min(...v), mx = Math.max(...v), d = (mx - mn) || 1;
   const px = i => p + i * (W - 2 * p) / (v.length - 1);

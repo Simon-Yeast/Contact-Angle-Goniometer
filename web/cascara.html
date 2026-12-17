@@ -174,19 +174,6 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
 
 #pantalla .vista{position:absolute;inset:var(--barra) 0 0 0;display:none;flex-direction:column;
   padding:var(--e-4) var(--e-5) var(--e-4)}
-/* flex:0 1 auto y NO flex:1. Con flex:1 se repartia el hueco libre con el
-   espaciador .crece de esta misma vista, asi que la tarjeta del paso se
-   quedaba a media altura y el boton de confirmar salia cortado. Asi toma su
-   altura natural, el espaciador se queda con lo que sobra, y solo cuando de
-   verdad falta sitio se encoge y se desplaza. */
-#pasos{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
-#pasos > *{flex:none}
-/* Un dibujo nunca pasa de su hueco: antes sobresalia unos pixeles y la
-   tarjeta lo recortaba por abajo sin avisar. */
-/* display:block quita el hueco de la linea base: un <svg> en linea se apoya
-   en la baseline y deja debajo el espacio del descendente, que hacia que el
-   dibujo desbordara su hueco por unos pixeles y la tarjeta lo recortara. */
-#pantalla .dib > canvas, #pantalla .dib > svg{max-width:100%;max-height:100%;display:block}
 #pantalla .vista.on{display:flex;animation:entra .26s var(--curva)}
 @keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 #pantalla .crece{flex:1}
@@ -238,17 +225,7 @@ summary{cursor:pointer;color:var(--tinta-suave);font-size:14.5px;padding:8px 0;
    de aire, lo que va a salir del ensayo. */
 #vistazo{display:flex;align-items:center;gap:var(--e-4);background:var(--superficie);
   border-radius:var(--r-l);box-shadow:var(--s-1);padding:var(--e-2) var(--e-4);
-  min-height:0;overflow:hidden;margin-top:var(--e-3);
-  /* Cuando falta sitio, el que cede es ESTE y no la lista de pasos: aqui el
-     dibujo escala solo y no se pierde nada, mientras que encoger los pasos
-     esconde los que faltan por hacer. El suelo garantiza que su texto, que
-     son tres lineas, nunca se recorte. */
-  flex:0 8 auto;
-  /* El suelo cubre el texto a dos lineas, que es el caso mas largo (A y B).
-     NO vale min-content: ahi dentro cuenta tambien el dibujo con su tamano
-     natural, el suelo se iba a 217 y entonces el que cedia era otra vez la
-     lista de pasos, que es justo lo que no queremos que ceda. */
-  min-height:8.5rem}
+  min-height:0;overflow:hidden;margin-top:var(--e-3)}
 #vistazo .dib{flex:0 0 38%;height:100%;min-height:0;display:grid;place-items:center}
 #vistazo .tx{flex:1;min-width:0}
 #vistazo .tx .rotulo{margin-bottom:var(--e-1)}

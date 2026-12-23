@@ -138,62 +138,49 @@ De contexto §18.3, todavía sin definir:
 | Distancia entre centros de la correa: 58,6 mm en CAD | §18.2 · si no alcanza, pedir la de 280 mm |
 | Temperatura de la carcasa de la fuente tras una hora | §18.2 · si pasa de 60 °C, revisar ventilación |
 
-## P-05 · La extracción del perfil se cae con ángulos altos 🔴
+## P-05 · La extracción del perfil se cae con ángulos altos ✅ RESUELTO
 
-> **Subido a rojo el 16-dic-2026.** Era «un sesgo con poca resolución». Con
-> ruido independiente por cuadro resultó ser algo peor: **falla del todo en
-> cinco de cada ocho sorteos de ruido**, y con la cámara HQ, que es la buena.
+**Resuelto el 22-12-2026.** Ver D-026. Resumen de la causa y la cura:
 
-**Qué pasa.** Con θ ≥ 70°, el mismo caso o mide bien a menos de 0,55°, o da
-**entre 134° y 147° sea cual sea el ángulo real**. Es bimodal, no es
-sensibilidad al ruido.
+La causa no era sensibilidad al ruido. `extraer_contorno` recorta la región
+en la línea base, y el **borde inferior de la silueta es ese corte**, no un
+borde de gota: ahí dentro es líquido contra líquido y no hay salto de luz.
+Medido, el gradiente mediano en esos puntos es 10 frente a 517 en el flanco
+real, un factor de cincuenta. La línea base se mueve milésimas de píxel entre
+cuadros, el umbral de Otsu cambia de fila, y la guarda por altura metía o
+sacaba **de golpe unos 550 puntos apoyados en una recta horizontal**. El
+círculo se ajustaba a ellos y devolvía entre 134° y 147° fuera cual fuera el
+ángulo real.
 
-| θ real | Sorteos malos | Qué devuelve cuando falla |
-|---|---|---|
-| 75° | 5 de 8 | ~134° |
-| 90° | 5 de 8 | ~138° |
-| 110° | 5 de 8 | ~145° |
-| 115° | 5 de 8 | ~147° |
+Tres arreglos, todos contra la misma enfermedad —una decisión al filo que
+decide el ruido:
 
-**Dónde NO está.** La línea base sale idéntica en el caso bueno y en el malo
-(1185,00 px las dos veces), y el alto de la gota también. No es la detección
-de base ni el ajuste del círculo en sí.
+1. Cada punto del contorno tiene que estar sobre un borde real: se exige
+   contraste de al menos 0,70 veces el contraste mediano del propio contorno.
+2. La banda excluida junto a la base se ancla a la **fila entera** del
+   recorte, no al `y_base` fraccionario. Comparando contra el fraccionario,
+   la frontera caía en mitad de una fila y un temblor de milésimas metía o
+   sacaba cuatro puntos que movían la medida medio grado.
+3. **Se elimina la elección de método.** El contorno pasa a ser el camino
+   principal para todos los ángulos; el barrido por columnas queda de
+   respaldo sin OpenCV. Elegir según si la gota «sobresale» era otro test
+   binario que el ruido volteaba a 60°.
 
-**Dónde sí está.** En la extracción del perfil. El caso bueno saca **759
-puntos** con RMS de 0,11 px; el malo saca **1314** con RMS de **22,45 px**.
-Son unos 550 puntos que no pertenecen al flanco de la gota, y el círculo se
-ajusta a ellos. Hay que mirar qué región admite de más —el tramo basal
-horizontal, la aguja, o el borde del sustrato— y por qué una diferencia de
-ruido de unos pocos niveles de gris la mete o la deja fuera.
+Resultado sobre 12°–115°, ocho sorteos de ruido por ángulo, sin un solo
+rechazo:
 
-**Por qué no se había visto.** La semilla del ruido era **fija**: `12345` en
-el JavaScript y `opt.semilla` en el Python. Todos los cuadros de todos los
-ensayos llevaban exactamente el mismo ruido, así que un caso que caía en la
-rama buena caía siempre en la rama buena. El barrido salía limpio y el
-promedio de N cuadros no bajaba nada, porque no había nada que promediar.
+|                  | peor dispersión | peor sesgo |
+|------------------|-----------------|------------|
+| microscopio USB  | 0,149°          | 0,464°     |
+| cámara HQ        | 0,086°          | 0,511°     |
 
-**Está anotado en las pruebas**, no escondido: los casos de θ ≥ 70 en
-`test_mide_dentro_de_la_meta` van marcados como fallo conocido, y
-`test_el_perfil_se_cae_con_ciertos_ruidos` falla a propósito con el
-diagnóstico escrito. El día que se arregle, pasarán solas.
+Es la primera vez que se cumple la meta de 0,5° de D-008 en todo el rango y
+con las dos ópticas. Las ocho pruebas que estaban marcadas como fallo
+conocido pasan; no queda ninguna.
 
-**Red de seguridad, ya puesta.** El residuo del ajuste ahora invalida la
-medición por encima de 0,5 px. No arregla la causa, pero convierte un número
-falso en un «no puedo medir esto»: atrapa 53 de 59 fallos sin rechazar
-ninguna medición buena, y el peor error que se cuela baja de 47° a 1,12°.
-
-**Pista fuerte para arreglarlo.** El mismo barrido en el motor de JavaScript
-da 0,48° y mide 10 de 10 con ruido independiente: **el fallo es solo del
-Python.** El JavaScript calcula dos barridos, por columnas y por filas, y se
-queda con el que más puntos consigue en la franja; el Python hace una sola
-extracción. Portar esa selección es el camino corto, pero antes hay que
-sacar el contorno conectado y cortarlo por la línea base, porque el intento
-anterior se revirtió justo por el tramo basal horizontal. Ver
-[`estado-del-arte.md`](estado-del-arte.md) §2.
-
-**Qué bloquea.** Medir sobre PTFE, que es toda la estrategia de desarrollo
-mientras no se mida la escala (P-01): PTFE da 90–110°, que es justo el rango
-roto. Es lo primero que hay que arreglar en código.
+**Lo que NO arregla:** el sesgo de −0,4° a −0,5° por encima de 100°, que es
+estable y es P-05b. Y deja el motor de JavaScript **divergente**: el arreglo
+está solo en Python. Ver P-06, que acaba de subir de prioridad.
 
 ---
 

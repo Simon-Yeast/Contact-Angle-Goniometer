@@ -858,3 +858,49 @@ Las fechas se eligen **entre los días que existen en la memoria**. Un
 calendario libre deja elegir un día en que no se midió nada y devuelve una
 lista vacía sin que se entienda por qué. Si el intervalo se cruza, el otro
 extremo se mueve solo, porque un intervalo al revés tampoco devuelve nada.
+
+
+## D-026 · El contorno es el único camino, y cada punto tiene que ser borde
+
+Tres cambios en `vision/medicion.py` que cierran P-05. Los tres atacan la
+misma enfermedad: **una decisión binaria tomada al filo, que acaba
+decidiendo el ruido.**
+
+**1. Contraste mínimo por punto.** El silueteado recorta la región en la
+línea base y el borde inferior de la silueta es ese corte, no un borde de
+gota. Medido: gradiente mediano 10 ahí contra 517 en el flanco real. Se
+exige a cada punto un contraste de al menos 0,70 veces el mediano del propio
+contorno. El umbral sale de barrer 80 casos: de 0,55 a 0,90 la curva es plana
+—0,04° entre extremos— y en 1,00 hay un precipicio, con el peor caso saltando
+a 3,7° y nueve rechazos de ochenta. 0,70 queda en mitad de la meseta.
+
+**2. La banda junto a la base se ancla a la fila entera.** Comparar contra el
+`y_base` fraccionario pone la frontera en mitad de una fila de píxeles: un
+temblor de milésimas entre cuadros metía o sacaba cuatro puntos y movía la
+medida medio grado, siempre en los mismos dos grupos. Anclada a la fila del
+recorte, la pertenencia solo cambia cuando la línea base se mueve un píxel
+entero, que es cuando debe cambiar.
+
+**3. Fuera la elección de método.** El contorno pasa a ser el camino
+principal para todos los ángulos. Antes se elegía entre contorno y barrido
+por columnas según si la gota sobresalía, con un test sobre el propio perfil;
+a 60°, donde apenas sobresale, el test se volteaba entre cuadros y la medida
+saltaba 0,9°. Medido:
+
+|                      | peor dispersión | peor sesgo |
+|----------------------|-----------------|------------|
+| eligiendo método     | 0,898°          | 0,511°     |
+| siempre contorno     | 0,086°          | 0,511°     |
+
+Diez veces mejor en estabilidad, ni un caso peor en sesgo, y los ángulos
+bajos mejoran de paso: a 60° el sesgo baja de −0,77° a −0,04°. El barrido
+por columnas se queda como respaldo porque no necesita OpenCV.
+
+**Lo que se probó y NO sirvió.** Se sospechó del ajuste de círculo: usa el
+método de Kasa, que está sesgado en arcos cortos, y aquí se ajusta solo el
+38 % inferior. En una prueba aislada con ruido gaussiano, Taubin parecía
+hasta 90 veces mejor a 20°. **Contra la tubería real no mejora nada**: da
+entre 0,02° y 0,14° PEOR en los catorce casos probados, porque las gotas
+reales dan cientos de puntos por franja y el ruido del detector de bordes no
+es independiente entre columnas. La sospecha era razonable y la respuesta es
+que no: queda Kasa.

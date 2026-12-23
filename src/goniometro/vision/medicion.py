@@ -194,10 +194,18 @@ def extraer_contorno(img: np.ndarray, y_base: float) -> np.ndarray:
     mag = cv2.magnitude(gx, gy)
 
     pts = []
+    picos = []
     n = len(c)
     for i in range(n):
         x, y = c[i]
-        if y >= y_base - 1.0 or y <= 1.0:
+        # La banda excluida se ancla a la FILA ENTERA del recorte, no al
+        # y_base fraccionario. Comparando contra y_base, la frontera cae en
+        # mitad de una fila de píxeles y un temblor de milésimas entre cuadros
+        # metía o sacaba de golpe los puntos de esa fila: a 75° eran cuatro
+        # puntos y movían la medida medio grado, siempre los mismos dos
+        # grupos. Anclada a lim, la pertenencia solo cambia si la línea base
+        # se mueve un píxel entero, que es cuando debe cambiar.
+        if y >= lim - 2.0 or y <= 1.0:
             continue
         # normal local: perpendicular a la tangente del contorno
         a, b = c[(i - 3) % n], c[(i + 3) % n]
@@ -212,6 +220,7 @@ def extraer_contorno(img: np.ndarray, y_base: float) -> np.ndarray:
         ys_ = np.clip(y + ny * s, 0, lim - 1).astype(np.float32)
         val = cv2.remap(mag, xs_.reshape(1, -1), ys_.reshape(1, -1),
                         cv2.INTER_LINEAR).ravel()
+        pico = float(val.max())
         val = np.maximum(val - val.min(), 0.0)
         tot = val.sum()
         if tot <= 0:
@@ -220,7 +229,46 @@ def extraer_contorno(img: np.ndarray, y_base: float) -> np.ndarray:
         if abs(d) > 2.0:
             continue
         pts.append((x + nx * d, y + ny * d))
+        picos.append(pico)
+
+    # El silueteado recorta la región en la línea base, y el borde INFERIOR de
+    # la silueta es ese corte, no un borde de la gota. Ahí dentro es líquido
+    # contra líquido: no hay salto de luz. Medido, el contraste separa los dos
+    # casos por un factor de cincuenta —gradiente mediano 10 en el corte contra
+    # 517 en el flanco real— así que exigir borde de verdad los distingue sin
+    # margen de duda.
+    #
+    # Esto es P-05. El síntoma era que el mismo caso medía 90° o 137° según el
+    # sorteo de ruido, y parecía sensibilidad al ruido. No lo era: la línea
+    # base se mueve milésimas de píxel entre cuadros, el umbral de Otsu cambia
+    # de fila, y la guarda `y >= y_base - 1.0` metía o sacaba de golpe los ~550
+    # puntos del corte. Con ellos dentro, el círculo se ajusta a una recta
+    # horizontal y devuelve entre 134° y 147° sea cual sea el ángulo real.
+    # Subir la guarda unos píxeles tapaba este caso y dejaba el filo: el
+    # criterio tiene que ser si hay borde, no a qué altura está.
+    if len(pts) >= 12:
+        p = np.asarray(picos, np.float32)
+        fuerte = p >= BORDE_MINIMO_REL * float(np.median(p))
+        if fuerte.sum() >= 12:
+            return np.asarray(pts, np.float32)[fuerte]
     return np.asarray(pts, np.float32)
+
+
+# Contraste mínimo de un punto del contorno, como fracción del contraste
+# mediano de ese mismo contorno. Barrido sobre 80 casos (dos ópticas, ocho
+# ángulos de 20° a 115°, cinco sorteos de ruido):
+#
+#   umbral   0,15   0,25   0,40   0,55   0,70   0,80   0,90   1,00
+#   |err|med 0,385  0,365  0,324  0,276  0,262  0,256  0,236  0,422
+#   peor     1,32   1,21   1,11   0,72   0,89   0,89   0,89   3,71
+#   rechazos    0      0      0      0      0      0      0      9
+#
+# De 0,55 a 0,90 la curva es plana —0,04° de diferencia entre extremos— y en
+# 1,00 hay un precipicio: empieza a tirar puntos buenos, el peor caso salta a
+# 3,7° y rechaza 9 de 80. Se elige 0,70, en mitad de la meseta: a 0,3 del
+# precipicio y con 0,15 de margen por abajo. Pegarse al 0,90 compraría 0,026°
+# a cambio de dejar el valor justo al borde del acantilado.
+BORDE_MINIMO_REL = 0.70
 
 
 def _ajustar_circulo(xs: np.ndarray, ys: np.ndarray):
@@ -297,22 +345,30 @@ def medir(img: np.ndarray, um_por_px: float, y_base: float | None = None,
     """
     if y_base is None:
         y_base = detectar_linea_base(img)
-    perfil = extraer_perfil(img, y_base)
-    # ¿Sobresale la gota? Si el ancho máximo no está pegado a la base, el
-    # barrido por columnas se perdió la parte de abajo y hay que trazar el
-    # contorno completo. Pasa con θ > 90°, que es el caso de PTFE.
-    if len(perfil) >= 12:
-        anchura = perfil[:, 0]
-        i_izq, i_der = int(np.argmin(anchura)), int(np.argmax(anchura))
-        alto_tot = max(y_base - perfil[:, 1].min(), 1e-6)
-        sobresale = min(y_base - perfil[i_izq, 1],
-                        y_base - perfil[i_der, 1]) > 0.18 * alto_tot
-    else:
-        sobresale = True
-    if sobresale:
-        c = extraer_contorno(img, y_base)
-        if len(c) > len(perfil):
-            perfil = c
+
+    # El contorno es el método principal para TODOS los ángulos, no solo para
+    # los que sobresalen.
+    #
+    # Antes se elegía entre los dos según si la gota sobresalía, con un test
+    # binario sobre el propio perfil. El test es ruidoso y a 60°, donde la
+    # gota apenas sobresale, se volteaba entre cuadros: la medida saltaba
+    # 0,9° según qué método tocara. Es la misma enfermedad que P-05 —una
+    # decisión al filo que el ruido decide— y la cura es no tener que
+    # decidir. Medido sobre 12°–115° con ocho sorteos de ruido por ángulo:
+    #
+    #                        peor dispersión   peor sesgo
+    #   eligiendo método          0,898°         0,511°
+    #   siempre contorno          0,086°         0,511°
+    #
+    # Diez veces mejor en estabilidad y ni un caso peor en sesgo; los ángulos
+    # bajos además mejoran (a 60° el sesgo baja de −0,77° a −0,04°).
+    #
+    # El barrido por columnas se queda como RESPALDO: no necesita OpenCV, así
+    # que es lo que sostiene la medición si falta la biblioteca o si la
+    # silueta no da un contorno utilizable.
+    perfil = extraer_contorno(img, y_base)
+    if len(perfil) < 12:
+        perfil = extraer_perfil(img, y_base)
     vacia = Medicion(0, 0, 0, 0, y_base, 0, 0, perfil, 0, len(perfil), False, "")
     if len(perfil) < 12:
         vacia.motivo = "no se encontró gota"

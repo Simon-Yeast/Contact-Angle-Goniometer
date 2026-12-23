@@ -270,3 +270,51 @@ opción 1 cubre las dos cosas.
 **Cuánto corre:** no bloquea el porte de la interfaz. Sí bloquea que un
 estudiante pueda llevarse sus ensayos, que es la razón de haber hecho todo
 esto.
+
+---
+
+## P-08 · La reja de RMS es ciega a los errores de geometría 🟠
+
+**Descubierto al probar el arnés de validación de Zenodo**, con un conjunto
+falso construido a propósito mal: se redimensionaron las imágenes de forma
+**anisótropa**, aplastándolas en vertical.
+
+El resultado es la parte que importa:
+
+| θ real | θ medido | error | RMS |
+|---|---|---|---|
+| 45° | 36,6° | −8,4° | **0,03 px** |
+| 130° | 141,8° | +11,8° | **0,04 px** |
+
+**Catorce grados de error con un ajuste perfecto.** La reja los deja pasar
+todos, y es correcto que lo haga: `RMS_MAXIMO_PX` mide **lo bien que el
+perfil se ajusta a un círculo**, no si el círculo responde la pregunta. Un
+perfil cortado por una línea base equivocada, o una imagen con la relación de
+aspecto alterada, sigue siendo un arco perfectamente circular. La reja no
+puede verlo ni podría.
+
+Dicho de otra forma: la reja protege contra **extracciones malas**, no contra
+**geometrías malas**. Son dos familias de fallo y hoy solo una está cubierta.
+
+En el mismo caso, `detectar_linea_base` devolvió 280 px cuando la verdad
+estaba en 395, sin quejarse. Busca el gradiente más fuerte por debajo de un
+tercio de la altura y se queda con el que encuentre; si el sustrato no está
+ahí, devuelve otra cosa con total confianza.
+
+**Qué haría falta**, en orden de lo que más protege por lo que menos cuesta:
+
+1. **Comprobar la relación de aspecto contra la configuración.** Si la imagen
+   que llega no tiene las proporciones que declara la óptica configurada,
+   negarse a medir. Son cuatro líneas y mata toda esta familia de errores.
+2. **Un cordura sobre la línea base**: que caiga dentro del tercio inferior y
+   que el contraste a ambos lados sea el esperado de un sustrato. Hoy puede
+   devolver cualquier fila sin avisar.
+3. **Una segunda medida independiente como testigo.** La altura y la base de
+   la gota dan θ por geometría del casquete, sin ajustar nada. Si ese número
+   y el del ajuste no concuerdan, algo está mal aunque las dos cosas por
+   separado parezcan sanas.
+
+Lo 1 y 2 protegen contra lo que ya se vio. Lo 3 protege contra lo que no se
+ha visto todavía, que es lo que de verdad hace falta cuando el equipo esté
+midiendo líquidos de verdad y nadie tenga la verdad de referencia al lado.
+

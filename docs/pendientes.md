@@ -318,3 +318,78 @@ Lo 1 y 2 protegen contra lo que ya se vio. Lo 3 protege contra lo que no se
 ha visto todavía, que es lo que de verdad hace falta cuando el equipo esté
 midiendo líquidos de verdad y nadie tenga la verdad de referencia al lado.
 
+---
+
+## P-09 · La línea base se rompe con la platina inclinada 🔴
+
+**El hallazgo de la primera validación independiente.** Hasta ahora el
+simulador generaba las imágenes y el medidor las medía, así que esto no
+podía aparecer. Medido sobre 100 imágenes reales del conjunto de Zenodo,
+de las que la mitad llevan inclinación de platina de hasta 3°:
+
+| | aceptadas | \|Δ\| mediana de la línea base |
+|---|---|---|
+| sin inclinar (48) | 95,8 % | **0,63 px** |
+| inclinadas (52) | **17,3 %** | **145,58 px** |
+
+No se degrada: **encuentra otra cosa.** Y si se le da la línea base exacta,
+las inclinadas pasan a 0,363° de error medio, el mejor de todos los grupos.
+**El estimador de ángulo aguanta la inclinación perfectamente; lo que falla
+es solo el detector del sustrato.**
+
+**Por qué importa aquí más que en cualquier otro goniómetro: el ensayo B
+inclina la platina a propósito.** Medir el ángulo de deslizamiento es
+producir exactamente las imágenes que rompen al detector.
+
+**El mecanismo, medido.** Con 2,58° de inclinación el sustrato se desplaza
+±13 px entre el centro y el margen. `detectar_linea_base` promedia los 40
+píxeles de cada margen, así que el escalón se emborrona sobre 26 px y su
+gradiente cae a **1,9**. El relleno que deja la rotación en las esquinas de
+la imagen tiene gradiente **15,2**. Gana el falso, y se devuelve sin la
+menor señal de duda.
+
+### Lo que se probó, con sus números
+
+Un detector por **bandas a lo ancho** con ajuste de recta por mediana de
+pendientes (Theil–Sen), usando el gradiente **con signo** —el sustrato
+oscurece hacia abajo, el relleno de la esquina aclara, así que el signo los
+distingue:
+
+| | nuestro simulador | Zenodo, inclinadas |
+|---|---|---|
+| método actual (márgenes) | **< 0,05 px** | 145,58 px |
+| método por bandas | **21,98 px** | **1,10 px** |
+
+Cada uno gana donde el otro pierde, y la razón es clara: en nuestras
+imágenes la gota es ancha y tapa **más de la mitad** de las bandas, así que
+la mediana vota con las bandas equivocadas. En las de Zenodo la gota ocupa
+del 35 % al 75 % del ancho y quedan bandas limpias de sobra.
+
+Una banda que pilla la gota no se equivoca por ruido: ahí abajo es gota
+oscura sobre sustrato oscuro, **no hay escalón que encontrar**, y la banda
+devuelve el borde superior de la gota. Por eso no basta con votar: hay que
+excluirlas, y no se sabe cuáles son sin saber antes dónde está la gota.
+
+**Se revirtió.** Un arreglo que gana en un corpus y pierde en el otro no es
+un arreglo.
+
+### Lo que sí funcionó y conviene conservar
+
+La **reja sobre el residuo del ajuste**: si las bandas no se ponen de
+acuerdo con la recta que votaron, el resultado no es de fiar. Sobre las 100
+imágenes cazó **las 27 líneas base malas sin que se colara ni una**, a
+cambio de rechazar 10 buenas. Ese intercambio es el correcto —rechazar una
+buena cuesta tiempo, aceptar una mala cuesta credibilidad— y es la respuesta
+directa a P-08.
+
+### Qué haría falta
+
+1. **Localizar la gota primero** (por el contorno, que ya se traza) y
+   **excluir sus bandas** antes de ajustar la recta. Rompe el círculo de
+   «no sé qué bandas valen hasta que sé dónde está la gota».
+2. Conservar la reja sobre el residuo. Es lo único de esta tanda que vale en
+   los dos corpus.
+3. Enderezar la imagen por la pendiente antes de medir. El ángulo de
+   contacto se define **contra la superficie**, no contra la horizontal de
+   la imagen.
+

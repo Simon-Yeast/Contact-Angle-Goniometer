@@ -1,0 +1,101 @@
+archivo,theta_real,theta_medido,error,rms_px,valido,motivo
+drop_000010.png,89.8014,89.8510,0.0496,0.1328,1,
+drop_000365.png,35.9781,36.5439,0.5658,0.1070,1,
+drop_000462.png,54.4521,0.0000,-54.4521,0.0000,0,franja de ajuste del lado izq con muy pocos puntos
+drop_001179.png,40.2320,0.0000,-40.2320,0.0000,0,franja de ajuste del lado izq con muy pocos puntos
+drop_001768.png,44.5674,44.4626,-0.1048,0.0458,1,
+drop_001846.png,137.5539,136.2985,-1.2554,0.1047,1,
+drop_002096.png,51.5222,0.0000,-51.5222,0.0000,0,franja de ajuste del lado izq con muy pocos puntos
+drop_002135.png,37.3831,0.0000,-37.3831,0.0000,0,el círculo del lado izq no corta la línea base
+drop_002150.png,105.7069,85.2988,-20.4082,0.5030,0,"el perfil no se ajusta a un círculo (residuo 0.50 px, máximo 0.5): la medición no es de fiar"
+drop_002412.png,159.9973,158.9916,-1.0057,0.1185,1,
+drop_002440.png,91.1027,91.1245,0.0218,0.0503,1,
+drop_003553.png,119.4966,0.0000,-119.4966,0.0000,0,el círculo del lado izq no corta la línea base
+drop_003787.png,126.3839,138.9405,12.5566,11.5264,0,"el perfil no se ajusta a un círculo (residuo 11.53 px, máximo 0.5): la medición no es de fiar"
+drop_003970.png,158.5232,154.6506,-3.8727,0.1737,1,
+drop_004028.png,154.2638,152.6696,-1.5943,0.1310,1,
+drop_004334.png,145.9728,145.2124,-0.7604,0.0806,1,
+drop_004778.png,71.4791,71.4002,-0.0789,0.0876,1,
+drop_004818.png,53.0809,53.6801,0.5992,0.0618,1,
+drop_005436.png,113.8741,0.0000,-113.8741,0.0000,0,el círculo del lado der no corta la línea base
+drop_005790.png,138.9702,0.0000,-138.9702,0.0000,0,el círculo del lado izq no corta la línea base
+drop_005884.png,38.8136,39.4275,0.6139,0.0734,1,
+drop_006223.png,108.6276,0.0000,-108.6276,0.0000,0,el círculo del lado der no corta la línea base
+drop_006571.png,112.5604,0.0000,-112.5604,0.0000,0,el círculo del lado izq no corta la línea base
+drop_007430.png,69.9575,69.6627,-0.2948,0.0552,1,
+drop_007666.png,110.0423,109.5950,-0.4473,0.1243,1,
+drop_007802.png,131.7594,0.0000,-131.7594,0.0000,0,el círculo del lado izq no corta la línea base
+drop_007964.png,27.0818,30.5692,3.4874,0.0862,0,gota de solo 31 px de alto (mínimo 45): el ángulo no es defendible con esta óptica
+drop_008211.png,120.8840,120.2234,-0.6606,0.0733,1,
+drop_008365.png,49.8962,49.9044,0.0082,0.0487,1,
+drop_008396.png,134.6706,0.0000,-134.6706,0.0000,0,el círculo del lado izq no corta la línea base
+drop_008472.png,149.9249,149.1981,-0.7268,0.1283,1,
+drop_008831.png,82.8566,82.4795,-0.3771,0.1218,1,
+drop_009252.png,122.2303,121.7066,-0.5238,0.1380,1,
+drop_009383.png,81.5354,0.0000,-81.5354,0.0000,0,franja de ajuste del lado izq con muy pocos puntos
+drop_009530.png,102.8096,102.5694,-0.2402,0.0578,1,
+drop_009846.png,47.2053,47.7298,0.5245,0.0515,1,
+drop_009897.png,58.6528,58.7239,0.0711,0.0753,1,
+drop_009981.png,78.9479,79.6014,0.6535,0.1445,1,
+drop_010091.png,84.3225,84.2910,-0.0315,0.1122,1,
+drop_010247.png,116.8872,116.1946,-0.6926,0.1024,1,
+drop_010434.png,148.6314,129.4422,-19.1893,8.1908,0,"el perfil no se ajusta a un círculo (residuo 8.19 px, máximo 0.5): la medición no es de fiar"
+drop_010563.png,130.2553,129.3390,-0.9164,0.1083,1,
+drop_010880.png,34.4729,34.7648,0.2918,0.0610,1,
+drop_011481.png,141.6958,141.7064,0.0105,0.1622,1,
+drop_011685.png,64.1965,0.0000,-64.1965,0.0000,0,franja de ajuste del lado der con muy pocos puntos
+drop_012017.png,136.1657,135.7106,-0.4551,0.0510,1,
+drop_012239.png,65.5796,0.0000,-65.5796,0.0000,0,el círculo del lado izq no corta la línea base
+drop_012257.png,96.8297,96.7919,-0.0379,0.0876,1,
+drop_012346.png,24.2089,25.3342,1.1252,0.1449,0,gota de solo 31 px de alto (mínimo 45): el ángulo no es defendible con esta óptica
+drop_012417.png,25.6172,0.0000,-25.6172,0.0000,0,franja de ajuste del lado der con muy pocos puntos
+drop_012489.png,157.0931,154.5916,-2.5015,0.1184,1,
+drop_012522.png,98.3290,98.2867,-0.0424,0.0975,1,
+drop_012866.png,59.9082,60.0531,0.1449,0.0877,1,
+drop_013170.png,124.9933,124.0882,-0.9051,0.1269,1,
+drop_013239.png,48.5001,0.0000,-48.5001,0.0000,0,franja de ajuste del lado izq con muy pocos puntos
+drop_013368.png,30.1129,30.8060,0.6931,0.0599,1,
+drop_013593.png,62.7515,64.5620,1.8106,0.1204,1,
+drop_013634.png,133.1738,132.8413,-0.3325,0.1790,1,
+drop_013675.png,88.5223,88.6710,0.1487,0.1754,1,
+drop_013683.png,151.4899,0.0000,-151.4899,0.0000,0,el círculo del lado izq no corta la línea base
+drop_014241.png,143.2222,142.2361,-0.9861,0.1098,1,
+drop_014250.png,45.8011,0.0000,-45.8011,0.0000,0,franja de ajuste del lado der con muy pocos puntos
+drop_014357.png,28.5688,0.0000,-28.5688,0.0000,0,franja de ajuste del lado der con muy pocos puntos
+drop_014460.png,155.6872,154.9329,-0.7543,0.1391,1,
+drop_014477.png,57.3176,57.9256,0.6080,0.1063,1,
+drop_014486.png,61.4470,0.0000,-61.4470,0.0000,0,franja de ajuste del lado izq con muy pocos puntos
+drop_014611.png,101.2643,101.0865,-0.1778,0.0743,1,
+drop_014648.png,31.5166,0.0000,-31.5166,0.0000,0,franja de ajuste del lado izq con muy pocos puntos
+drop_014707.png,115.5585,115.0840,-0.4745,0.0643,1,
+drop_014801.png,77.4285,77.6604,0.2320,0.1302,1,
+drop_014939.png,85.6235,82.6609,-2.9626,0.0530,1,
+drop_014955.png,93.9045,93.7700,-0.1344,0.1278,1,
+drop_015256.png,107.2308,104.6156,-2.6152,0.1054,1,
+drop_015317.png,92.4769,0.0000,-92.4769,0.0000,0,el círculo del lado izq no corta la línea base
+drop_015703.png,118.2708,0.0000,-118.2708,0.0000,0,el círculo del lado der no corta la línea base
+drop_016434.png,147.2991,0.0000,-147.2991,0.0000,0,el círculo del lado der no corta la línea base
+drop_016788.png,21.4648,0.0000,-21.4648,0.0000,0,franja de ajuste del lado izq con muy pocos puntos
+drop_016858.png,75.9972,0.0000,-75.9972,0.0000,0,franja de ajuste del lado der con muy pocos puntos
+drop_016952.png,73.0300,0.0000,-73.0300,0.0000,0,franja de ajuste del lado der con muy pocos puntos
+drop_017213.png,33.0036,0.0000,-33.0036,0.0000,0,franja de ajuste del lado der con muy pocos puntos
+drop_017494.png,144.6537,143.9920,-0.6617,0.0653,1,
+drop_017564.png,67.0771,0.0000,-67.0771,0.0000,0,el círculo del lado der no corta la línea base
+drop_017778.png,41.7272,42.5688,0.8416,0.0890,1,
+drop_017796.png,104.2182,103.9910,-0.2273,0.1325,1,
+drop_018174.png,95.2543,95.3215,0.0672,0.1193,1,
+drop_018187.png,123.6289,0.0000,-123.6289,0.0000,0,el círculo del lado izq no corta la línea base
+drop_018509.png,87.0549,0.0000,-87.0549,0.0000,0,el círculo del lado izq no corta la línea base
+drop_018624.png,99.8221,100.2831,0.4610,0.1513,1,
+drop_018805.png,140.4373,139.5730,-0.8642,0.1581,1,
+drop_018982.png,20.0015,0.0000,-20.0015,0.0000,0,franja de ajuste del lado der con muy pocos puntos
+drop_019068.png,22.9335,0.0000,-22.9335,0.0000,0,franja de ajuste del lado izq con muy pocos puntos
+drop_019197.png,129.0058,0.0000,-129.0058,0.0000,0,el círculo del lado izq no corta la línea base
+drop_019231.png,74.4625,0.0000,-74.4625,0.0000,0,franja de ajuste del lado der con muy pocos puntos
+drop_019387.png,43.1802,0.0000,-43.1802,0.0000,0,franja de ajuste del lado izq con muy pocos puntos
+drop_019452.png,80.2128,80.3291,0.1163,0.0610,1,
+drop_019511.png,111.2345,0.0000,-111.2345,0.0000,0,el círculo del lado der no corta la línea base
+drop_019663.png,68.5011,68.3895,-0.1115,0.0643,1,
+drop_019671.png,55.9502,0.0000,-55.9502,0.0000,0,franja de ajuste del lado der con muy pocos puntos
+drop_019839.png,152.7349,0.0000,-152.7349,0.0000,0,el círculo del lado izq no corta la línea base
+drop_019890.png,127.6729,0.0000,-127.6729,0.0000,0,el círculo del lado der no corta la línea base

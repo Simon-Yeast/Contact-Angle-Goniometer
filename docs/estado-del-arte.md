@@ -183,3 +183,56 @@ directamente por límite del servicio de descarga, así que los detalles de
 método provienen de las descripciones de los repositorios y de los artículos,
 no de leer el código. Antes de copiar una técnica concreta, conviene abrir el
 código y confirmarla.*
+
+---
+
+# Apéndice · diciembre de 2026
+
+Segunda pasada. Tres cosas que no estaban en la tabla de arriba.
+
+## El conjunto de imágenes que faltaba
+
+**20 000 imágenes sintéticas de gota sésil, de 20° a 160°**, cada una
+calculada por Young–Laplace, con la etiqueta exacta por construcción.
+Reparto 80/10/10, más 100 secuencias de absorción de 20 cuadros. Incluye
+máscaras binarias, `labels.csv` y **el código generador** (`droplet_gen.py`
+y un cuaderno). Licencia **CC BY 4.0**. 2,5 GB.
+
+> zenodo.org/records/25303637
+
+Varía fondo, sustrato, reflejo, aguja y punto de luz; mete **inclinación de
+platina de hasta ±3°**; y aplica desenfoque, ruido de sensor y **compresión
+JPEG** a todas las imágenes.
+
+**Por qué importa más que ningún otro hallazgo de este documento.** Es casi
+exactamente lo que hace nuestro `sintetica.py`, pero escrito por otra gente
+con otro código. Hoy nuestro simulador genera las imágenes y nuestro medidor
+las mide: un lazo cerrado que valida la geometría del estimador, no la
+tubería. Pasar `medir()` por estas 20 000 imágenes da una distribución de
+error contra una verdad **independiente**, sin comprar nada y sin esperar al
+hardware. Y trae justo lo que nuestro simulador no tiene: compresión JPEG e
+inclinación de platina.
+
+Para el ensayo B hay además las secuencias de absorción, que es un fenómeno
+que no simulamos.
+
+## Dos programas más cercanos que los ya catalogados
+
+**Aviso:** no se pudieron leer sus repositorios directamente. El lector web
+tuvo limitada la tasa de peticiones a GitHub durante toda la revisión, y la
+herramienta de línea de órdenes solo alcanza repositorios adjuntos a la
+sesión. Lo de abajo sale de las fichas de búsqueda y **hay que confirmarlo
+antes de apoyarse en ello**.
+
+| Qué es | Por qué importa |
+|---|---|
+| **DropIX** ([`teeranann/DropIX`](https://github.com/teeranann/DropIX)), sucesor de CASTA. Python · Tkinter · OpenCV · SciPy | Hace ángulo de contacto, **ángulo de deslizamiento** y tensión superficial, desde imagen y vídeo: **los tres ensayos A, B y C en un solo programa**. Es la comparación más directa que existe con el alcance completo de este proyecto |
+| **LibreDrop** ([`ohlincha/libredrop`](https://github.com/ohlincha/libredrop)) | Ángulo de contacto sobre imágenes **retroiluminadas de vista lateral**, que es exactamente nuestra óptica. Validado sobre gotas sintéticas de ángulo conocido **y** sobre grabaciones reales de un goniómetro Ossila de 17° a 90°. En desarrollo temprano |
+
+Lo que conviene mirar de cada uno, cuando se pueda:
+
+- De **DropIX**, cómo resuelve el ángulo de deslizamiento: es nuestro ensayo
+  B, el que más nos ha costado, y el que tuvimos invertido de sentido.
+- De **LibreDrop**, qué error declara entre 17° y 90° contra el Ossila. Es
+  la única cifra publicada que compara un método libre contra un goniómetro
+  comercial sobre la misma óptica que usamos.

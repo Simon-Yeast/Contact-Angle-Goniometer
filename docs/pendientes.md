@@ -393,3 +393,67 @@ directa a P-08.
    contacto se define **contra la superficie**, no contra la horizontal de
    la imagen.
 
+---
+
+## P-10 · El sesgo depende del ángulo, y no se arregla con más píxeles 🟠
+
+Medido sobre las **20 000 máscaras exactas** de Zenodo —silueta perfecta, sin
+óptica, sin ruido y con la línea base dada— para aislar el algoritmo de todo
+lo demás. Solo las no inclinadas, 2 811 casos aceptados:
+
+| θ | sesgo |
+|---|---|
+| 20–40° | **+2,31°** |
+| 40–70° | **+1,90°** |
+| 70–100° | +0,43° |
+| 100–130° | +0,30° |
+| 130–160° | −0,91° |
+
+Es un sesgo del **método**, no de la cámara: aquí no hay cámara.
+
+### Dos hipótesis, las dos descartadas con datos
+
+**1. ¿Es la gravedad?** El ajuste es a un círculo y una gota aplastada por la
+gravedad no es un círculo, así que el sesgo debería crecer con el número de
+Bond. **No crece.** Dentro del tramo de 20–40° el sesgo va de +2,42° a +2,13°
+entre el Bond más bajo y el más alto: plano. La correlación global es −0,128.
+Solo por encima de 130° aparece la dependencia esperada (−0,16° a −1,54°),
+que es donde la gota es más alta y la gravedad sí la deforma.
+
+**2. ¿Son pocos píxeles?** Sobre las máscaras parecía que sí, y con fuerza:
+en 40–70° el sesgo cae de +2,58° con 45–90 px de alto a +0,35° con 140–200
+px, correlación −0,703. Eso apuntaba a subir `ALTO_MINIMO_PX` de 45 a ~140,
+con consecuencias de óptica y de presupuesto.
+
+**Sobre imágenes reales en gris, la dependencia se invierte**: correlación
+**+0,240**, y los peores casos son los de 220–400 px, con −0,96° de sesgo.
+Exigir 140 px no mejora nada —el error medio pasa de 0,661° a 0,761°— porque
+descarta casos buenos sin tocar los malos.
+
+Lo de las máscaras era en buena parte **la cuantización del binario**: sin
+niveles de gris no hay nada que interpolar, y en una gota baja medio píxel
+son grados. **No se toca `ALTO_MINIMO_PX`.**
+
+### Lo que queda en pie
+
+Lo que sobrevive en los dos corpus, el nuestro y el de Zenodo, es que el
+sesgo es **función del ángulo**: positivo por debajo de 70°, casi nulo entre
+70° y 130°, negativo por encima. Es estable y por tanto caracterizable, que
+es lo que lo hace tolerable mientras tanto.
+
+Es la misma familia que P-05b, que registraba −0,4° a −0,5° por encima de
+100° con nuestro propio simulador. Zenodo confirma el signo y lo extiende:
+hay un sesgo positivo simétrico en el extremo bajo que nuestro simulador no
+enseñaba porque sus gotas no llegaban ahí.
+
+**El sospechoso que queda es `FRANJA = 0,38`**, la fracción inferior del
+perfil que entra en el ajuste. Está medida contra nuestro propio simulador y
+puede no generalizar. Antes de tocarla hay que barrerla contra Zenodo, igual
+que se barrió contra el nuestro, y ver si existe un valor bueno para los dos
+o si tiene que depender del ángulo. Esa es la siguiente medida, y el arnés
+ya está hecho.
+
+**Aviso sobre estos números:** 55 imágenes reales aceptadas. Suficiente para
+descartar una hipótesis, corto para fijar una constante. La tirada de las
+20 000 lo resuelve.
+
